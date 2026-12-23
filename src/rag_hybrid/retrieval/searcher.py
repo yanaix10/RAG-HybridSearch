@@ -55,15 +55,19 @@ class HybridSearcher:
         self.settings = settings or get_settings()
         self.client = client or create_qdrant_client(self.settings)
         self.embedder = embedder or get_embedder(self.settings)
+        self.last_qdrant_error: str | None = None
 
     def collection_ready(self) -> tuple[bool, int]:
         """Return (exists_and_non_empty, point_count)."""
         try:
             if not self.client.collection_exists(self.settings.qdrant_collection):
+                self.last_qdrant_error = f"Collection '{self.settings.qdrant_collection}' does not exist."
                 return False, 0
             count = self.client.count(collection_name=self.settings.qdrant_collection, exact=False).count
+            self.last_qdrant_error = None if count > 0 else "Collection exists but has 0 points."
             return count > 0, int(count)
-        except Exception:
+        except Exception as exc:
+            self.last_qdrant_error = f"{type(exc).__name__}: {str(exc)[:180]}"
             return False, 0
 
     def search(

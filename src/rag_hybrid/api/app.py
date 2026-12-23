@@ -6,6 +6,7 @@ import json
 import threading
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -83,7 +84,7 @@ def create_app(
     @application.get("/api/health")
     async def health() -> dict[str, Any]:
         ready, count = await run_in_threadpool(rag.searcher.collection_ready)
-        return {
+        payload: dict[str, Any] = {
             "status": "ok" if ready else "needs_indexing",
             "collection": cfg.qdrant_collection,
             "chunks_indexed": count,
@@ -94,6 +95,13 @@ def create_app(
                 "llm": f"{cfg.llm_provider}:{cfg.gemini_model if cfg.llm_provider == 'gemini' else cfg.ollama_model}",
             },
         }
+        if not ready:
+            parsed_q = urlparse(cfg.qdrant_url.strip())
+            payload["qdrant_target"] = parsed_q.netloc or cfg.qdrant_url.strip()
+            err = getattr(rag.searcher, "last_qdrant_error", None)
+            if isinstance(err, str) and err:
+                payload["qdrant_error"] = err
+        return payload
 
     @application.post("/api/ask", response_model=AskResponse)
     async def ask(req: AskRequest) -> AskResponse:

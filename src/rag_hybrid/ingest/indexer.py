@@ -38,6 +38,9 @@ def create_qdrant_client(settings: Settings | None = None) -> QdrantClient:
     if url in (":local:", "local"):
         cfg.qdrant_local_path.mkdir(parents=True, exist_ok=True)
         return QdrantClient(path=str(cfg.qdrant_local_path))
+    if url and "://" not in url:
+        scheme = "https" if ("onrender.com" in url or "qdrant.io" in url) else "http"
+        url = f"{scheme}://{url}"
     parsed = urlparse(url)
     kwargs: dict[str, object] = {"url": url, "api_key": cfg.qdrant_api_key or None, "timeout": 60}
     if parsed.scheme == "https" and parsed.port is None:
