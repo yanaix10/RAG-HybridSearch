@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handbook Search — Hybrid RAG &amp; Citation Verification</title>
+  <link rel="icon" type="image/png" href="/static/logo.png" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/static/logo.png" alt="Handbook Search logo" class="brand-logo" />
+        <div class="brand-text">
+          <h1>Handbook Search</h1>
+          <p class="subtitle">PostHog Company Handbook · Hybrid Retrieval &amp; Verified Answers</p>
+        </div>
+      </div>
+      <div class="status-cluster">
+        <span id="health-badge" class="status-pill status-neutral">Checking index...</span>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="qa" role="tab">Ask Handbook</button>
+      <button class="tab" data-tab="compare" role="tab">Compare Retrieval</button>
+      <button class="tab" data-tab="eval" role="tab">Benchmarks</button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- TAB 1: Ask Handbook -->
+    <section id="tab-qa" class="tab-panel active">
+      <form id="ask-form" class="query-bar">
+        <input
+          id="question-input"
+          type="text"
+          placeholder="Ask a question about PostHog policies, compensation, engineering, or culture..."
+          autocomplete="off"
+          required
+        />
+        <button id="ask-btn" type="submit" class="btn btn-primary">Search</button>
+      </form>
+
+      <div class="sample-row">
+        <span class="sample-label">Examples:</span>
+        <button type="button" class="sample-link" data-q="What is PostHog's monthly User Limit in Brex and what does it cover?">Brex User Limit</button>
+        <button type="button" class="sample-link" data-q="How does PostHog handle time off and holidays?">Time off policy</button>
+        <button type="button" class="sample-link" data-q="How does PostHog decide whether to build a new product?">New product strategy</button>
+        <button type="button" class="sample-link" data-q="How does PostHog calculate salary and compensation?">Compensation model</button>
+        <button type="button" class="sample-link" data-q="What is PostHog's policy on lunar mining allowances?">Out-of-scope test</button>
+      </div>
+
+      <div id="qa-loading" class="state-banner state-loading hidden">
+        Searching hybrid index, reranking passages, generating grounded answer, and auditing citations...
+      </div>
+      <div id="qa-error" class="state-banner state-error hidden"></div>
+
+      <div id="qa-results" class="qa-layout hidden">
+        <div class="qa-primary">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Answer</h2>
+              <div class="header-meta">
+                <span id="verification-badge" class="badge"></span>
+                <span id="provider-badge" class="meta-text"></span>
+              </div>
+            </div>
+            <div id="answer-body" class="answer-body"></div>
+            <div id="latency-strip" class="latency-strip"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Citation Audit</h2>
+              <span id="audit-summary" class="meta-text"></span>
+            </div>
+            <div id="audit-list" class="audit-list"></div>
+          </section>
+        </div>
+
+        <aside class="qa-sidebar">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Sources</h2>
+              <span id="sources-count" class="meta-text"></span>
+            </div>
+            <div id="sources-list" class="sources-list"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: Compare Retrieval -->
+    <section id="tab-compare" class="tab-panel">
+      <form id="compare-form" class="query-bar">
+        <input
+          id="compare-input"
+          type="text"
+          placeholder="Compare retrieval ranking across all four methods, e.g. 'SOC 2 MFA compliance' or 'default alive growth rate'..."
+          autocomplete="off"
+          required
+        />
+        <button id="compare-btn" type="submit" class="btn btn-primary">Compare</button>
+      </form>
+      <div id="compare-loading" class="state-banner state-loading hidden">
+        Running Dense Vector, BM25 Keyword, Hybrid RRF, and Cross-Encoder Rerank...
+      </div>
+      <div id="compare-grid" class="compare-grid"></div>
+    </section>
+
+    <!-- TAB 3: Benchmarks & Index -->
+    <section id="tab-eval" class="tab-panel">
+      <div id="eval-container" class="eval-container">
+        <div class="state-banner state-loading">Loading benchmark metrics...</div>
+      </div>
+
+      <section class="panel index-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Corpus Index Management</h2>
+            <p class="panel-subtext">Rebuild the Qdrant Dense + BM25 collection from the local Markdown documents on disk.</p>
+          </div>
+          <button id="reindex-btn" type="button" class="btn btn-outline">Rebuild Index</button>
+        </div>
+        <div id="reindex-status" class="meta-text hidden"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

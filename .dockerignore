@@ -1,0 +1,13 @@
+.venv/
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+data/qdrant_local/
+eval/results/checkpoints/
+tests/
+*.egg-info/
+dist/
+build/

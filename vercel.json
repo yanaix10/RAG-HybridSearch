@@ -1,0 +1,17 @@
+{
+  "outputDirectory": "src/rag_hybrid/static",
+  "rewrites": [
+    {
+      "source": "/static/:path*",
+      "destination": "/:path*"
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/logo.png"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://rag-hybrid-search.onrender.com/api/:path*"
+    }
+  ]
+}

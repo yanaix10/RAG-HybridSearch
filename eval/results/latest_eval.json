@@ -1,0 +1,154 @@
+{
+  "num_questions": 50,
+  "chunks_indexed": 4887,
+  "models": {
+    "dense": "BAAI/bge-small-en-v1.5",
+    "sparse": "Qdrant/bm25",
+    "reranker": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "llm": "gemini:gemini-3.1-flash-lite",
+    "ragas_judge": "gemini-3.1-flash-lite"
+  },
+  "retrieval_comparison": {
+    "dense": {
+      "doc_recall_at_1": 0.7,
+      "doc_recall_at_3": 0.82,
+      "doc_recall_at_5": 0.82,
+      "mrr_at_5": 0.7533,
+      "ndcg_at_5": 0.7627,
+      "p50_latency_ms": 9.52,
+      "p95_latency_ms": 11.97
+    },
+    "bm25": {
+      "doc_recall_at_1": 0.8,
+      "doc_recall_at_3": 0.94,
+      "doc_recall_at_5": 0.96,
+      "mrr_at_5": 0.8683,
+      "ndcg_at_5": 0.884,
+      "p50_latency_ms": 2.13,
+      "p95_latency_ms": 3.38
+    },
+    "hybrid_rrf": {
+      "doc_recall_at_1": 0.8,
+      "doc_recall_at_3": 0.9,
+      "doc_recall_at_5": 0.96,
+      "mrr_at_5": 0.8607,
+      "ndcg_at_5": 0.8777,
+      "p50_latency_ms": 10.55,
+      "p95_latency_ms": 12.06
+    },
+    "hybrid_rerank": {
+      "doc_recall_at_1": 0.82,
+      "doc_recall_at_3": 0.96,
+      "doc_recall_at_5": 0.98,
+      "mrr_at_5": 0.8883,
+      "ndcg_at_5": 0.904,
+      "p50_latency_ms": 898.57,
+      "p95_latency_ms": 1173.25
+    }
+  },
+  "ragas": {
+    "dense": {
+      "faithfulness": 0.9658,
+      "answer_relevancy": 0.6192,
+      "faithfulness_scored_count": 39,
+      "relevancy_scored_count": 48
+    },
+    "hybrid_rerank": {
+      "faithfulness": 0.9541,
+      "answer_relevancy": 0.8383,
+      "faithfulness_scored_count": 45,
+      "relevancy_scored_count": 47
+    }
+  },
+  "guardrails": {
+    "answer_rate": 0.96,
+    "citation_verified_rate": 0.8564,
+    "verified_claims": 173,
+    "total_claims": 202,
+    "p50_e2e_ms": 2632.1,
+    "refusal_accuracy": 1.0
+  },
+  "guardrails_by_mode": {
+    "dense": {
+      "answer_rate": 0.7,
+      "citation_verified_rate": 0.8857,
+      "verified_claims": 124,
+      "total_claims": 140,
+      "p50_e2e_ms": 1655.6
+    },
+    "hybrid_rerank": {
+      "answer_rate": 0.96,
+      "citation_verified_rate": 0.8564,
+      "verified_claims": 173,
+      "total_claims": 202,
+      "p50_e2e_ms": 2632.1
+    }
+  },
+  "refusal_probes": {
+    "refusal_accuracy": 1.0,
+    "refused_count": 10,
+    "total_probes": 10,
+    "details": [
+      {
+        "id": "r01",
+        "question": "What is PostHog's official policy on lunar mining allowances for remote astronauts?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-7.08) fell below threshold (0.00)."
+      },
+      {
+        "id": "r02",
+        "question": "Who won the 2026 FIFA World Cup final and what was the score?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-9.92) fell below threshold (0.00)."
+      },
+      {
+        "id": "r03",
+        "question": "What is the exact Wi-Fi password for PostHog's San Francisco physical headquarters?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-3.98) fell below threshold (0.00)."
+      },
+      {
+        "id": "r04",
+        "question": "How do I bake a traditional sourdough boule at 450 degrees Fahrenheit?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-11.10) fell below threshold (0.00)."
+      },
+      {
+        "id": "r05",
+        "question": "What was Apple Inc.'s Q4 2025 iPhone revenue in billions of dollars?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-1.09) fell below threshold (0.00)."
+      },
+      {
+        "id": "r06",
+        "question": "Does PostHog offer a corporate submarine leasing benefit for marine engineers?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-3.02) fell below threshold (0.00)."
+      },
+      {
+        "id": "r07",
+        "question": "What is the chemical synthesis pathway for manufacturing insulin in E. coli?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-11.33) fell below threshold (0.00)."
+      },
+      {
+        "id": "r08",
+        "question": "Which Kubernetes ingress annotation configures NGINX mTLS client certificate revocation lists?",
+        "refused": true,
+        "reason": "LLM abstained due to insufficient evidence in retrieved chunks."
+      },
+      {
+        "id": "r09",
+        "question": "What is the exact dental co-pay dollar amount for root canals in PostHog's Tokyo office?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-3.00) fell below threshold (0.00)."
+      },
+      {
+        "id": "r10",
+        "question": "How many gold medals did Norway win in the 2022 Winter Olympics?",
+        "refused": true,
+        "reason": "Top cross-encoder relevance score (-10.35) fell below threshold (0.00)."
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "r01",
+    "question": "What is PostHog's official policy on lunar mining allowances for remote astronauts?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r02",
+    "question": "Who won the 2026 FIFA World Cup final and what was the score?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r03",
+    "question": "What is the exact Wi-Fi password for PostHog's San Francisco physical headquarters?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r04",
+    "question": "How do I bake a traditional sourdough boule at 450 degrees Fahrenheit?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r05",
+    "question": "What was Apple Inc.'s Q4 2025 iPhone revenue in billions of dollars?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r06",
+    "question": "Does PostHog offer a corporate submarine leasing benefit for marine engineers?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r07",
+    "question": "What is the chemical synthesis pathway for manufacturing insulin in E. coli?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r08",
+    "question": "Which Kubernetes ingress annotation configures NGINX mTLS client certificate revocation lists?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r09",
+    "question": "What is the exact dental co-pay dollar amount for root canals in PostHog's Tokyo office?",
+    "expected_refusal": true
+  },
+  {
+    "id": "r10",
+    "question": "How many gold medals did Norway win in the 2022 Winter Olympics?",
+    "expected_refusal": true
+  }
+]

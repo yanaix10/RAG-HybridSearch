@@ -1,0 +1,352 @@
+[
+  {
+    "id": "q01",
+    "category": "people",
+    "question": "What is the monthly User Limit amount in Brex at PostHog, and which equipment items are excluded from it?",
+    "reference_answer": "Team members are assigned a $5,000 per month User Limit in Brex for subscriptions, coworking, training, and equipment, except laptops and Mac Studio Monitors which require pinging #team-people-and-ops.",
+    "gold_doc_ids": ["people-spending-money"]
+  },
+  {
+    "id": "q02",
+    "category": "people",
+    "question": "What two questions does PostHog's context-based expense policy tell team members to ask before spending company money?",
+    "reference_answer": "Ask whether you can clearly explain why the expense is in PostHog's best interest and whether you would be comfortable explaining it to the entire team publicly.",
+    "gold_doc_ids": ["people-spending-money"]
+  },
+  {
+    "id": "q03",
+    "category": "people",
+    "question": "How does PostHog define employee levels like Intermediate, Senior, Staff, and Director?",
+    "reference_answer": "Levels reflect impact rather than titles or hierarchy: Intermediate owns small-to-medium impact projects, Senior owns high-impact projects or a whole product, Staff consistently drives company-wide projects, and Director or Principal operates at the highest level, usually on the Blitzscale team.",
+    "gold_doc_ids": ["people-compensation"]
+  },
+  {
+    "id": "q04",
+    "category": "people",
+    "question": "What happens if an applicant's country is missing from PostHog's compensation calculator?",
+    "reference_answer": "If a country is missing, it means PostHog has not hired there before and needs to put together compensation data in advance of hiring.",
+    "gold_doc_ids": ["people-compensation"]
+  },
+  {
+    "id": "q05",
+    "category": "people",
+    "question": "How can PostHog team members get WeWork All Access or coworking space?",
+    "reference_answer": "Team members can use coworking spaces, cafes, or WeWork All Access under the expense policy and should message Kendal to be added to the company WeWork account.",
+    "gold_doc_ids": ["people-benefits"]
+  },
+  {
+    "id": "q06",
+    "category": "people",
+    "question": "What is the minimum number of time-off days PostHog expects team members to take each year?",
+    "reference_answer": "PostHog offers unlimited permissionless time off with an expectation to take at least 25 days off per year, including national holidays.",
+    "gold_doc_ids": ["people-time-off"]
+  },
+  {
+    "id": "q07",
+    "category": "people",
+    "question": "What are the four main stages of PostHog's hiring process?",
+    "reference_answer": "After application review by the Talent team, the hiring stages are: (1) a 20-30 minute Talent video interview, (2) a 45-60 minute Technical interview, (3) a Blitzscale or Group Lead interview, and (4) a PostHog SuperDay.",
+    "gold_doc_ids": ["people-hiring-process"]
+  },
+  {
+    "id": "q08",
+    "category": "people",
+    "question": "What is PostHog's goal for a new joiner meeting someone from their team during onboarding?",
+    "reference_answer": "PostHog aims for every new joiner to meet up in person with someone from their team during their first week by flying out to a teammate or vice versa.",
+    "gold_doc_ids": ["people-onboarding"]
+  },
+  {
+    "id": "q09",
+    "category": "people",
+    "question": "What is BookHog and which Slack channel is used to vote on the next book?",
+    "reference_answer": "BookHog is PostHog's monthly official book club organized by Michael, with discussions and voting taking place in the #books-and-films Slack channel.",
+    "gold_doc_ids": ["people-bookhog"]
+  },
+  {
+    "id": "q10",
+    "category": "people",
+    "question": "How much can PostHog employees spend per month on books without asking permission, and what else is covered?",
+    "reference_answer": "Everyone at PostHog can spend up to $50 per month on books without extra permission, and the budget also covers audiobooks and podcasts.",
+    "gold_doc_ids": ["people-training"]
+  },
+  {
+    "id": "q11",
+    "category": "company",
+    "question": "Across how many countries is PostHog's remote team distributed, and how can employees cover coworking or ad-hoc meetup travel?",
+    "reference_answer": "PostHog is 100% remote across more than 20 countries, and employees can use their monthly User Limit for coworking, coffee shops, and ad-hoc meetups.",
+    "gold_doc_ids": ["company-culture"]
+  },
+  {
+    "id": "q12",
+    "category": "company",
+    "question": "Which compliance frameworks does PostHog's Security & Privacy handbook page cover for PostHog Cloud customers?",
+    "reference_answer": "The Security & Privacy page covers GDPR, SOC 2, and CCPA compliance, and requires multi-factor authentication (MFA) for all team members.",
+    "gold_doc_ids": ["company-security"]
+  },
+  {
+    "id": "q13",
+    "category": "company",
+    "question": "What does 'fad resilience' mean when adding company-wide tools and vendors at PostHog?",
+    "reference_answer": "Inspired by Slack's fad resilience concept, team members are encouraged to try new tools, but whoever introduces a new tool is responsible for rolling it out and replacing obsolete overlapping tools, except for cheap reversible decisions.",
+    "gold_doc_ids": ["company-adding-tools"]
+  },
+  {
+    "id": "q14",
+    "category": "company",
+    "question": "What are PostHog's three communication values and default communication medium?",
+    "reference_answer": "PostHog defaults to asynchronous communication via GitHub pull requests and issues, guided by three communication values: assume positive intent, form an opinion, and give direct constructive feedback.",
+    "gold_doc_ids": ["company-communication"]
+  },
+  {
+    "id": "q15",
+    "category": "company",
+    "question": "How does PostHog balance ownership and autonomy when something has no clear owner?",
+    "reference_answer": "Ownership does not replace autonomy—you are the driver even when someone else owns an area, and the default assumption for unowned problems is not to hire someone new or escalate to James or Tim.",
+    "gold_doc_ids": ["company-ownership"]
+  },
+  {
+    "id": "q16",
+    "category": "company",
+    "question": "Why did PostHog organize the company into small teams instead of traditional functional departments?",
+    "reference_answer": "PostHog introduced small teams that each operate like a startup to preserve speed, autonomy, innovation, and direct visibility into impact without layers of functional approval chains.",
+    "gold_doc_ids": ["company-small-teams", "wide-company"]
+  },
+  {
+    "id": "q17",
+    "category": "company",
+    "question": "What does PostHog's 'You're the driver' value expect from team members?",
+    "reference_answer": "It expects extraordinarily high intrinsic ownership with minimal coordination or deadlines, where people go full stack and get things done themselves—such as designers writing Tailwind/React or salespeople answering technical questions.",
+    "gold_doc_ids": ["values"]
+  },
+  {
+    "id": "q18",
+    "category": "company",
+    "question": "What is PostHog's stated mission and why was it designed for engineers?",
+    "reference_answer": "PostHog's mission is to equip every developer to build successful products by combining tools like product analytics, session replays, feature flags, and a data warehouse into one platform built for engineers.",
+    "gold_doc_ids": ["why-does-posthog-exist"]
+  },
+  {
+    "id": "q19",
+    "category": "company",
+    "question": "Who is PostHog's current Ideal Customer Profile (ICP)?",
+    "reference_answer": "PostHog's current ICP is AI-pilled software teams at any scale—ambitious software teams with 1 to 500 potential PostHog users who take an AI-first approach to building.",
+    "gold_doc_ids": ["who-we-build-for"]
+  },
+  {
+    "id": "q20",
+    "category": "company",
+    "question": "Is PostHog currently looking to build brand new products, and how does it distinguish a product from a feature?",
+    "reference_answer": "PostHog is not currently looking to build new products and instead focuses on improving existing ones; a product is something a customer would adopt standalone with its own users and pricing, whereas a feature improves one specific product.",
+    "gold_doc_ids": ["which-products"]
+  },
+  {
+    "id": "q21",
+    "category": "company",
+    "question": "Why does PostHog operate with no product management by default in engineering?",
+    "reference_answer": "Engineers decide what to build themselves to ship quickly and learn by doing rather than over-planning, supported by company transparency and four product managers who provide coaching.",
+    "gold_doc_ids": ["world-class-engineering"]
+  },
+  {
+    "id": "q22",
+    "category": "growth_cs",
+    "question": "How many teams have signed up to PostHog, and what regret did PostHog observe among $100M+ founders?",
+    "reference_answer": "Over 500,000 teams have signed up to PostHog, and founders of $100M+ companies commonly regretted abandoning word-of-mouth product growth to focus purely on sales.",
+    "gold_doc_ids": ["how-we-get-users"]
+  },
+  {
+    "id": "q23",
+    "category": "growth_cs",
+    "question": "Why does PostHog prioritize inbound self-serve sales and free trials before customers pay?",
+    "reference_answer": "Developers dislike cold calls and emails, so letting users try PostHog for free removes internal budget friction and reduces the need for a large outbound sales team.",
+    "gold_doc_ids": ["how-we-make-money"]
+  },
+  {
+    "id": "q24",
+    "category": "growth_cs",
+    "question": "What percentage of PostHog customers discover PostHog through word-of-mouth growth, and how does single-dataset architecture lower prices?",
+    "reference_answer": "70% of PostHog customers find it through word-of-mouth growth, and building multiple products on one shared dataset avoids storing duplicate data across separate vendors.",
+    "gold_doc_ids": ["low-prices"]
+  },
+  {
+    "id": "q25",
+    "category": "company",
+    "question": "When PostHog builds a new product, what kind of profile does it hire to lead the MVP?",
+    "reference_answer": "PostHog typically hires a technical ex-founder, onboards them into the overlapping existing team to learn the codebase and culture, and tasks them with shipping an MVP to test user demand.",
+    "gold_doc_ids": ["making-users-happy"]
+  },
+  {
+    "id": "q26",
+    "category": "company",
+    "question": "What monthly growth rate makes PostHog 'default alive', and what are PostHog's five rules for fundraising?",
+    "reference_answer": "Averaging 5% MoM growth keeps PostHog default alive (7.5% reaches $100M by end of 2026), and PostHog only fundraises if it speeds them up, the money can be used effectively, the partner improves the board, upside offsets dilution, and it reduces stress.",
+    "gold_doc_ids": ["finance"]
+  },
+  {
+    "id": "q27",
+    "category": "company",
+    "question": "What is PostHog's medium-term ARR target and why does it say it would not sell for $1 billion?",
+    "reference_answer": "PostHog targets $100 million ARR by the end of 2026 and aims to outcompete $50 billion incumbents by staying independent rather than selling for $1 billion.",
+    "gold_doc_ids": ["future"]
+  },
+  {
+    "id": "q28",
+    "category": "company",
+    "question": "Which books and companies influenced PostHog's culture and multi-product strategy?",
+    "reference_answer": "PostHog was influenced by the books No Rules Rules and Principles, and by companies including Atlassian, AWS, PagerDuty, HubSpot, GitLab, Sentry, Algolia, and GitHub.",
+    "gold_doc_ids": ["story"]
+  },
+  {
+    "id": "q29",
+    "category": "company",
+    "question": "What personality traits make someone successful on PostHog's team?",
+    "reference_answer": "PostHog looks for genuine builders driven by passion rather than money and low-ego, flexible, energetic people who are easy to work with and iterate instead of self-promoting.",
+    "gold_doc_ids": ["strong-team"]
+  },
+  {
+    "id": "q30",
+    "category": "engineering",
+    "question": "What is Gradiated and what problem is it built to solve for PostHog?",
+    "reference_answer": "Gradiated co-designs software and hardware for open-source AI inference—post-training open-source models for customer workloads and exploring chip design—to drastically cut inference token costs.",
+    "gold_doc_ids": ["gradiated"]
+  },
+  {
+    "id": "q31",
+    "category": "company",
+    "question": "What is PostHog's weekly meeting time limit, and when is the Monday all-hands typically scheduled?",
+    "reference_answer": "PostHog is anti-meeting by default, capping regular whole-team meetings at no more than 2 hours per week, typically scheduled around 8:30am PDT / 4:30pm GMT with Monday hosting the company all-hands.",
+    "gold_doc_ids": ["getting-started-meetings"]
+  },
+  {
+    "id": "q32",
+    "category": "marketing_brand",
+    "question": "How can PostHog engineers act as brand ambassadors in their day-to-day work?",
+    "reference_answer": "Engineers act as brand ambassadors by writing clear commit messages, replying empathetically to GitHub issues (and giving away merch), writing exciting one-line changelogs, and avoiding robotic error messages.",
+    "gold_doc_ids": ["brand-ambassador"]
+  },
+  {
+    "id": "q33",
+    "category": "marketing_brand",
+    "question": "Where should employees open art, merch, and brand design requests, and where can they find ready-made assets?",
+    "reference_answer": "Requests must be opened via templates in the PostHog/marketing GitHub repo (not posthog.com, Slack, or email), while ready-made logos, colors, and hedgehogs live at brand.posthog.com.",
+    "gold_doc_ids": ["brand-art-requests"]
+  },
+  {
+    "id": "q34",
+    "category": "marketing_brand",
+    "question": "Which Slack channel handles design reviews and what types of assets require designer approval?",
+    "reference_answer": "The #design-review channel handles design feedback, and designer sign-off is required for new illustrations or hedgehogs, conference booths, print materials, and merch designs.",
+    "gold_doc_ids": ["brand-approvals"]
+  },
+  {
+    "id": "q35",
+    "category": "community_support",
+    "question": "How do the PostHog forum and Discord differ in purpose as community channels?",
+    "reference_answer": "The forum is PostHog's primary asynchronous, searchable channel where discussions and Q&A stay findable long-term, while Discord is real-time group chat that moves quickly.",
+    "gold_doc_ids": ["community-channels"]
+  },
+  {
+    "id": "q36",
+    "category": "community_support",
+    "question": "Which four community spaces does PostHog monitor, and which Slack channels carry forum and Discord activity?",
+    "reference_answer": "PostHog monitors the forum, Discord, GitHub, and Reddit (r/posthog); Slack carries forum questions in #community-questions and Discord messages in #discord-feed, while GitHub and Reddit are checked directly.",
+    "gold_doc_ids": ["community-coverage"]
+  },
+  {
+    "id": "q37",
+    "category": "community_support",
+    "question": "Where are community user profiles created, and what special features do PostHog team member profiles have?",
+    "reference_answer": "Community profiles are created at /community/profiles/[id], and team member profiles include a sidebar showing their small team and teammates and populate the company team and job listing pages.",
+    "gold_doc_ids": ["community-profiles"]
+  },
+  {
+    "id": "q38",
+    "category": "marketing_brand",
+    "question": "What is Answer Engine Optimization (AEO) at PostHog and how does it differ from traditional SEO?",
+    "reference_answer": "AEO focuses on ensuring LLMs and coding agents accurately recommend and link to PostHog; unlike traditional SEO, prompt volume and ranking data do not exist, so teams have less direct search volume visibility.",
+    "gold_doc_ids": ["content-aeo-guide"]
+  },
+  {
+    "id": "q39",
+    "category": "marketing_brand",
+    "question": "Do PostHog employees need editorial permission to write a blog post?",
+    "reference_answer": "No, anyone at PostHog can write a blog post without approval or permission from the editorial team.",
+    "gold_doc_ids": ["content-blogs"]
+  },
+  {
+    "id": "q40",
+    "category": "marketing_brand",
+    "question": "What are the two types of feature trailers at PostHog and their production timelines?",
+    "reference_answer": "PostHog produces Teaser trailers (under 30 seconds, up to 1.5 weeks production time) and Use case videos (30-90 seconds, up to 2 weeks production time).",
+    "gold_doc_ids": ["content-feature-trailer-process"]
+  },
+  {
+    "id": "q41",
+    "category": "engineering",
+    "question": "Why did PostHog build a shared AI platform instead of letting each product team build separate AI widgets?",
+    "reference_answer": "Similar to HogQL, the shared AI platform provides reusable architecture and consistent UX across products to prevent fragmented user experiences and duplicated effort across teams.",
+    "gold_doc_ids": ["engineering-ai-ai-platform"]
+  },
+  {
+    "id": "q42",
+    "category": "engineering",
+    "question": "What user-facing products and core tools appear in the PostHog AI platform architecture?",
+    "reference_answer": "User-facing products include PostHog AI (in-app agent), Deep Research, Session Summaries, PostHog Desktop, Wizard CLI, and external tools via MCP, built over a single-loop agent with tools like search, read_data, read_taxonomy, and todo_write.",
+    "gold_doc_ids": ["engineering-ai-architecture"]
+  },
+  {
+    "id": "q43",
+    "category": "company",
+    "question": "How far ahead does PostHog run rolling plans during its annual planning process, and how often are they updated?",
+    "reference_answer": "Aside from high-level financial forecasts, PostHog does not plan more than 12 months out; its 12-month plans are rolling and updated at least every three months.",
+    "gold_doc_ids": ["exec-annual-planning"]
+  },
+  {
+    "id": "q44",
+    "category": "engineering",
+    "question": "How does PostHog define an enterprise account for Forward Deployed Engineering (FDE), and how do FDEs work with TAEs?",
+    "reference_answer": "An enterprise account is approximately 1,500 or more employees, and FDEs work alongside Technical Account Executives (TAEs) pre-signature on complex architecture reviews, deployment scoping, and paid POCs.",
+    "gold_doc_ids": ["forward-deployed-engineering-enterprise-motion"]
+  },
+  {
+    "id": "q45",
+    "category": "marketing_brand",
+    "question": "How do promotional partner coupons get redeemed and how are they integrated into onboarding?",
+    "reference_answer": "Partners distribute exported CSV coupon codes redeemable at /coupons/{campaign-slug} on paid plans, and signups via ?next=/coupons/... are routed to coupon redemption during onboarding.",
+    "gold_doc_ids": ["marketing-campaigns-and-coupons"]
+  },
+  {
+    "id": "q46",
+    "category": "product",
+    "question": "When does PostHog recommend building per-product cost and margin allocations?",
+    "reference_answer": "Per-product cost and margin analysis makes sense for products that have product-market fit, meaningful revenue, non-trivial compute or storage infrastructure, or upcoming pricing decisions.",
+    "gold_doc_ids": ["product-per-product-cost-margin-analysis"]
+  },
+  {
+    "id": "q47",
+    "category": "growth_cs",
+    "question": "What SQL view powers Scaled Customer Success onboarding queues, and which organizations does it include?",
+    "reference_answer": "The queue reads from the saved SQL view onboarding_accounts_v8 (rebuilt every 15 minutes) and includes every organization billed at least once, those forecast to pay $500+/month, and any with an onboarding stage.",
+    "gold_doc_ids": ["scaled-customer-success-data"]
+  },
+  {
+    "id": "q48",
+    "category": "community_support",
+    "question": "What is HogDesk and why did PostHog's support team build it?",
+    "reference_answer": "HogDesk is an internal support UI started at a 2026 hackathon that sits atop PostHog's Support product so engineers can rapidly customize workflows and embed AI investigation chats right beside tickets.",
+    "gold_doc_ids": ["support-hogdesk"]
+  },
+  {
+    "id": "q49",
+    "category": "engineering",
+    "question": "What platform powers PostHog's automated content writer agent for docs PRs, and who owns reviewing those drafts?",
+    "reference_answer": "The content writer agent uses Inkeep to index the website, codebase, and docs style guide to draft docs PRs on merge, and product engineers own reviewing them for technical accuracy (optionally tagging @team-wizard-and-docs).",
+    "gold_doc_ids": ["wizard-and-docs-content-writer-agent"]
+  },
+  {
+    "id": "q50",
+    "category": "engineering",
+    "question": "How does PostHog's website ingest OpenAPI specifications for API docs, and which env var overrides the default URL?",
+    "reference_answer": "Gatsby downloads the OpenAPI schema once in sourceNodes from https://app.posthog.com/api/schema/ by default, which can be overridden with the POSTHOG_OPEN_API_SPEC_URL environment variable.",
+    "gold_doc_ids": ["wizard-and-docs-api-specifications"]
+  }
+]
