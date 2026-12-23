@@ -11,7 +11,7 @@
     },
     {
       "source": "/api/:path*",
-      "destination": "https://rag-hybrid-search.onrender.com/api/:path*"
+      "destination": "https://rag-hybrid-search-6a0j.onrender.com/api/:path*"
     }
   ]
 }
