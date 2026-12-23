@@ -15,7 +15,7 @@ from rich.table import Table
 
 from rag_hybrid.config import get_settings
 from rag_hybrid.generation.synthesizer import GroundedRAGPipeline
-from rag_hybrid.ingest.indexer import index_corpus
+from rag_hybrid.ingest.indexer import index_corpus, ingest_single_path
 from rag_hybrid.models import SearchMode
 from rag_hybrid.retrieval.searcher import HybridSearcher
 
@@ -74,6 +74,22 @@ def reindex(
     table.add_row("Recreated Cleanly", str(summary.recreated))
     table.add_row("Elapsed Time", f"{summary.elapsed_seconds}s")
     console.print(table)
+
+
+@app.command()
+def ingest(
+    path: Path = typer.Argument(..., help="Path to a .md/.mdx/.html/.txt/.pdf file or directory."),
+    title: Optional[str] = typer.Option(None, "--title", help="Optional custom document title."),
+    url: Optional[str] = typer.Option(None, "--url", help="Optional canonical source URL."),
+) -> None:
+    """Incrementally ingest a single document or directory without wiping existing chunks."""
+    settings = get_settings()
+    doc, summary = ingest_single_path(path, settings=settings, title=title, url=url)
+    console.print(
+        f"[bold green]Ingested[/bold green] [bold]{doc.title}[/bold] "
+        f"({summary.chunks_indexed} chunks, total collection points: {summary.points_in_collection}) "
+        f"in {summary.elapsed_seconds}s."
+    )
 
 
 @app.command()

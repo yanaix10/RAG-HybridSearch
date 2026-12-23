@@ -1,14 +1,18 @@
-"""Load and clean Markdown/MDX handbook documents with URL/title metadata."""
+"""Load and clean Markdown, MDX, HTML, PDF, and plain-text documents with URL/title metadata."""
 
 from __future__ import annotations
 
+import io
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from rag_hybrid.models import HandbookDocument
+
+SUPPORTED_EXTENSIONS = (".md", ".mdx", ".html", ".htm", ".txt", ".pdf")
 
 FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -132,6 +136,118 @@ def build_doc_id(rel_path: Path) -> str:
     return slug or "handbook-home"
 
 
+def build_section_anchor(section: str, title: str = "") -> str:
+    """Convert the leaf heading in a breadcrumb section path into a URL anchor slug."""
+    leaf = section.split(" > ")[-1].strip()
+    if not leaf or leaf.lower() == title.strip().lower() or leaf.lower() == "document":
+        return ""
+    slug = re.sub(r"[^a-z0-9\s-]", "", leaf.lower())
+    slug = re.sub(r"\s+", "-", slug.strip())
+    slug = re.sub(r"-{2,}", "-", slug).strip("-")
+    return slug
+
+
+def build_section_url(url: str, section: str, title: str = "") -> str:
+    """Append a normalized #section-anchor fragment when the chunk belongs to a subsection."""
+    if not url or "#" in url:
+        return url
+    anchor = build_section_anchor(section, title=title)
+    return f"{url}#{anchor}" if anchor else url
+
+
+class _HTMLToMarkdownParser(HTMLParser):
+    """Lightweight stdlib HTML-to-Markdown converter preserving headings, lists, and code."""
+
+    _SKIP_TAGS = {"script", "style", "noscript", "nav", "footer", "svg"}
+    _HEADING_TAGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4}
+    _BLOCK_TAGS = {"p", "div", "section", "article", "blockquote", "tr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self._in_title = False
+        self._in_pre = False
+        self._skip_depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t in self._SKIP_TAGS:
+            self._skip_depth += 1
+            return
+        if self._skip_depth > 0:
+            return
+        if t == "title":
+            self._in_title = True
+        elif t in self._HEADING_TAGS:
+            self._parts.append(f"\n\n{'#' * self._HEADING_TAGS[t]} ")
+        elif t == "li":
+            self._parts.append("\n- ")
+        elif t == "pre":
+            self._in_pre = True
+            self._parts.append("\n\n```\n")
+        elif t == "br":
+            self._parts.append("\n")
+        elif t in self._BLOCK_TAGS:
+            self._parts.append("\n\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in self._SKIP_TAGS:
+            self._skip_depth = max(0, self._skip_depth - 1)
+            return
+        if self._skip_depth > 0:
+            return
+        if t == "title":
+            self._in_title = False
+        elif t == "pre" and self._in_pre:
+            self._in_pre = False
+            self._parts.append("\n```\n\n")
+        elif t in self._HEADING_TAGS or t in self._BLOCK_TAGS:
+            self._parts.append("\n\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth > 0:
+            return
+        if self._in_title:
+            self.title += data
+            return
+        if self._in_pre:
+            self._parts.append(data)
+        else:
+            collapsed = re.sub(r"[ \t\r\n]+", " ", data)
+            if collapsed:
+                self._parts.append(collapsed)
+
+    def markdown(self) -> str:
+        raw = "".join(self._parts)
+        return BLANK_LINES_RE.sub("\n\n", raw).strip()
+
+
+def clean_html(raw_html: str) -> tuple[str, str]:
+    """Extract (page_title, cleaned_markdown) from an HTML document."""
+    parser = _HTMLToMarkdownParser()
+    parser.feed(raw_html)
+    parser.close()
+    md = clean_markdown(parser.markdown())
+    return parser.title.strip(), md
+
+
+def extract_pdf_markdown(pdf_bytes: bytes) -> str:
+    """Extract text page-by-page from PDF bytes formatted with Markdown page headings."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    sections: list[str] = []
+    for page_num, page in enumerate(reader.pages, start=1):
+        text = (page.extract_text() or "").strip()
+        if not text:
+            continue
+        normalized = re.sub(r"\n{3,}", "\n\n", text)
+        sections.append(f"## Page {page_num}\n\n{normalized}")
+    return "\n\n".join(sections).strip()
+
+
 def _extract_title(frontmatter: dict[str, Any], body: str, rel_path: Path) -> str:
     """Determine document title from frontmatter, first H1 heading, or filename."""
     fm_title = frontmatter.get("title")
@@ -159,15 +275,64 @@ def _extract_summary_prefix(cleaned_body: str, max_words: int = 45) -> str:
     return ""
 
 
+def load_document_from_bytes(
+    rel_path: Path,
+    raw_bytes: bytes,
+    *,
+    base_url: str = "https://posthog.com/handbook",
+    title_override: str | None = None,
+    url_override: str | None = None,
+) -> HandbookDocument | None:
+    """Clean and normalize a single Markdown, MDX, HTML, PDF, or plain-text document."""
+    ext = rel_path.suffix.lower()
+    frontmatter: dict[str, Any] = {}
+    html_title = ""
+
+    if ext in (".md", ".mdx"):
+        raw_text = raw_bytes.decode("utf-8", errors="ignore")
+        frontmatter, body = parse_frontmatter(raw_text)
+        cleaned = clean_markdown(body)
+    elif ext in (".html", ".htm"):
+        raw_html = raw_bytes.decode("utf-8", errors="ignore")
+        html_title, cleaned = clean_html(raw_html)
+    elif ext == ".pdf":
+        cleaned = extract_pdf_markdown(raw_bytes)
+    elif ext == ".txt":
+        cleaned = BLANK_LINES_RE.sub("\n\n", raw_bytes.decode("utf-8", errors="ignore")).strip()
+    else:
+        raise ValueError(f"Unsupported document extension '{ext}'. Supported: {', '.join(SUPPORTED_EXTENSIONS)}")
+
+    if not cleaned or len(cleaned.split()) < 10:
+        return None
+
+    title = (title_override or "").strip() or html_title or _extract_title(frontmatter, cleaned, rel_path)
+    doc_id = build_doc_id(rel_path)
+    url = (url_override or "").strip() or build_doc_url(rel_path, base_url)
+    summary_prefix = _extract_summary_prefix(cleaned)
+
+    return HandbookDocument(
+        doc_id=doc_id,
+        title=title,
+        url=url,
+        source_path=rel_path.as_posix(),
+        content=cleaned,
+        summary_prefix=summary_prefix,
+    )
+
+
 def load_handbook_documents(
     docs_dir: Path,
     base_url: str = "https://posthog.com/handbook",
 ) -> list[HandbookDocument]:
-    """Load and clean all non-snippet Markdown/MDX documents under docs_dir."""
+    """Load and clean all supported Markdown/MDX/HTML/PDF/text documents under docs_dir."""
     if not docs_dir.exists():
         raise FileNotFoundError(f"Documents directory not found: {docs_dir}")
 
-    files = sorted(list(docs_dir.rglob("*.md")) + list(docs_dir.rglob("*.mdx")))
+    files = sorted(
+        path
+        for path in docs_dir.rglob("*")
+        if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
+    )
     documents: list[HandbookDocument] = []
 
     for path in files:
@@ -176,26 +341,11 @@ def load_handbook_documents(
         if any(part.startswith("_") for part in rel_path.parts):
             continue
 
-        raw_text = path.read_text(encoding="utf-8", errors="ignore")
-        frontmatter, body = parse_frontmatter(raw_text)
-        cleaned = clean_markdown(body)
-        if not cleaned or len(cleaned.split()) < 10:
-            continue
-
-        title = _extract_title(frontmatter, cleaned, rel_path)
-        doc_id = build_doc_id(rel_path)
-        url = build_doc_url(rel_path, base_url)
-        summary_prefix = _extract_summary_prefix(cleaned)
-
-        documents.append(
-            HandbookDocument(
-                doc_id=doc_id,
-                title=title,
-                url=url,
-                source_path=rel_path.as_posix(),
-                content=cleaned,
-                summary_prefix=summary_prefix,
-            )
-        )
+        doc = load_document_from_bytes(rel_path, path.read_bytes(), base_url=base_url)
+        if doc is not None:
+            documents.append(doc)
 
     return documents
+
+
+load_documents = load_handbook_documents

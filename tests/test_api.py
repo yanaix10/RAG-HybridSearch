@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from rag_hybrid.api.app import create_app
 from rag_hybrid.config import Settings
 from rag_hybrid.models import AskResponse, ClaimAudit, RetrievedChunk, SourceReference
+from rag_hybrid.retrieval.cache import SemanticResponseCache
 
 
 def _make_test_client(tmp_path: Path) -> TestClient:
@@ -18,6 +19,7 @@ def _make_test_client(tmp_path: Path) -> TestClient:
     cfg = Settings(eval_results_path=eval_file)
 
     pipeline = MagicMock()
+    pipeline.cache = SemanticResponseCache(enabled=True)
     pipeline.searcher.collection_ready.return_value = (True, 42)
     pipeline.ask.return_value = AskResponse(
         question="What is PostHog's User Limit?",
@@ -102,3 +104,51 @@ def test_api_endpoints_health_ask_compare_eval(tmp_path: Path) -> None:
     ev = client.get("/api/eval")
     assert ev.status_code == 200
     assert ev.json()["available"] is True
+
+    stats = client.get("/api/cache/stats")
+    assert stats.status_code == 200
+    assert stats.json()["enabled"] is True
+
+    cleared = client.post("/api/cache/clear")
+    assert cleared.status_code == 200
+    assert cleared.json()["status"] == "cleared"
+
+
+def test_ingest_endpoint_validation_and_upload(tmp_path: Path, monkeypatch) -> None:
+    client = _make_test_client(tmp_path)
+
+    bad = client.post("/api/ingest", files={"file": ("malware.exe", b"nope", "application/octet-stream")})
+    assert bad.status_code == 400
+
+    empty = client.post("/api/ingest", files={"file": ("empty.md", b"", "text/markdown")})
+    assert empty.status_code == 400
+
+    from rag_hybrid.ingest.indexer import IndexSummary
+    from rag_hybrid.models import HandbookDocument
+
+    fake_doc = HandbookDocument(
+        doc_id="custom-policy",
+        title="Custom Policy",
+        url="https://example.com/policy",
+        source_path="custom-policy.md",
+        content="This is a valid policy document with enough words to index.",
+    )
+    fake_sum = IndexSummary(
+        docs_loaded=1,
+        chunks_indexed=2,
+        collection_name="handbook_hybrid",
+        recreated=False,
+        elapsed_seconds=0.12,
+        points_in_collection=44,
+    )
+    monkeypatch.setattr("rag_hybrid.api.app.ingest_uploaded_bytes", lambda *a, **kw: (fake_doc, fake_sum))
+
+    ok = client.post(
+        "/api/ingest",
+        files={"file": ("custom-policy.md", b"# Custom Policy\n\nDetailed policy text with many words here.", "text/markdown")},
+    )
+    assert ok.status_code == 200
+    payload = ok.json()
+    assert payload["status"] == "ingested"
+    assert payload["doc_id"] == "custom-policy"
+    assert payload["chunks_indexed"] == 2

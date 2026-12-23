@@ -120,9 +120,15 @@
         <div class="panel-header">
           <div>
             <h2>Corpus Index Management</h2>
-            <p class="panel-subtext">Rebuild the Qdrant Dense + BM25 collection from the local Markdown documents on disk.</p>
+            <p class="panel-subtext">Add custom Markdown, HTML, PDF, or text documents incrementally, or rebuild the full Qdrant collection from disk.</p>
           </div>
-          <button id="reindex-btn" type="button" class="btn btn-outline">Rebuild Index</button>
+          <div class="index-actions">
+            <form id="ingest-form" class="ingest-form">
+              <input id="ingest-file" type="file" accept=".md,.mdx,.html,.htm,.txt,.pdf" required />
+              <button id="ingest-btn" type="submit" class="btn btn-primary">Upload &amp; Index</button>
+            </form>
+            <button id="reindex-btn" type="button" class="btn btn-outline">Rebuild Index</button>
+          </div>
         </div>
         <div id="reindex-status" class="meta-text hidden"></div>
       </section>

@@ -1,7 +1,18 @@
 services:
   - type: web
+    name: rag-hybrid-qdrant
+    runtime: docker
+    dockerfilePath: ./docker/qdrant/Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: QDRANT__SERVICE__API_KEY
+        generateValue: true
+
+  - type: web
     name: rag-hybrid-search
     runtime: docker
+    dockerfilePath: ./Dockerfile
     plan: free
     healthCheckPath: /api/health
     envVars:
@@ -14,8 +25,17 @@ services:
       - key: QDRANT_URL
         sync: false
       - key: QDRANT_API_KEY
-        sync: false
+        fromService:
+          name: rag-hybrid-qdrant
+          type: web
+          envVarKey: QDRANT__SERVICE__API_KEY
       - key: QDRANT_COLLECTION
         value: handbook_hybrid
+      - key: EMBEDDER_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: OMP_NUM_THREADS
+        value: "1"
       - key: FASTEMBED_CACHE_PATH
         value: /tmp/fastembed_cache

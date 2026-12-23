@@ -8,9 +8,10 @@ from unittest.mock import MagicMock
 from qdrant_client import QdrantClient, models
 
 from rag_hybrid.config import Settings
-from rag_hybrid.generation.llm import LLMOutput
+from rag_hybrid.generation.llm import LLMClient, LLMOutput
 from rag_hybrid.generation.synthesizer import GroundedRAGPipeline, REFUSAL_SENTINEL
-from rag_hybrid.ingest.indexer import index_corpus
+from rag_hybrid.ingest.indexer import index_corpus, ingest_uploaded_bytes
+from rag_hybrid.retrieval.cache import SemanticResponseCache
 from rag_hybrid.retrieval.searcher import HybridSearcher
 
 
@@ -88,6 +89,7 @@ def test_hybrid_indexing_retrieval_and_polite_refusal(tmp_path: Path) -> None:
         docs_dir=docs_dir,
         min_chunk_words=4,
         min_rerank_score=-2.5,
+        semantic_cache_enabled=False,
     )
     client = QdrantClient(":memory:")
     embedder = StubEmbedder()
@@ -113,6 +115,8 @@ def test_hybrid_indexing_retrieval_and_polite_refusal(tmp_path: Path) -> None:
     assert not ok_res.refused
     assert ok_res.verification_status == "verified"
     assert ok_res.sources[0].url == "https://posthog.com/handbook/people/spending-money"
+    assert ok_res.sources[0].section_url == "https://posthog.com/handbook/people/spending-money#user-limit"
+    assert ok_res.sources[0].pre_rerank_rank == 1
 
     # Out-of-scope query should be caught by retrieval gate without calling LLM.
     llm.generate.reset_mock()
@@ -172,3 +176,100 @@ def test_neighbor_expansion_pulls_adjacent_chunks(tmp_path: Path) -> None:
     ids = {c.chunk_id for c in expanded}
     assert len(ids) == 2
     assert "company-story-c01" in ids and "company-story-c02" in ids
+
+
+def test_incremental_html_ingest_semantic_cache_and_openai_gateway(tmp_path: Path, monkeypatch) -> None:
+    docs_dir = _build_fixture_docs(tmp_path)
+    cfg = Settings(
+        qdrant_url=":memory:",
+        qdrant_collection="test_cache_ingest",
+        docs_dir=docs_dir,
+        min_chunk_words=4,
+        min_rerank_score=-2.5,
+        semantic_cache_enabled=True,
+        semantic_cache_threshold=0.98,
+    )
+    client = QdrantClient(":memory:")
+    embedder = StubEmbedder()
+    index_corpus(settings=cfg, docs_dir=docs_dir, recreate=True, client=client, embedder=embedder)
+
+    html_payload = b"<html><head><title>Holidays Guide</title></head><body><h2>Annual PTO</h2><p>Teammates take generous paid holiday vacation and time off each year.</p></body></html>"
+    doc, summary = ingest_uploaded_bytes(
+        "holidays-guide.html",
+        html_payload,
+        settings=cfg,
+        client=client,
+        embedder=embedder,
+    )
+    assert doc.title == "Holidays Guide"
+    assert summary.chunks_indexed >= 1
+    assert summary.points_in_collection >= 3
+
+    searcher = HybridSearcher(settings=cfg, client=client, embedder=embedder)
+    llm = MagicMock()
+    llm.generate.return_value = LLMOutput(
+        text="Teammates receive generous paid holiday vacation and time off [holidays-guide-c01].",
+        provider="stub-llm",
+    )
+    cache = SemanticResponseCache(enabled=True, threshold=0.98, max_entries=16, ttl_seconds=60)
+    pipeline = GroundedRAGPipeline(settings=cfg, searcher=searcher, llm=llm, cache=cache)
+
+    first = pipeline.ask("What is the paid holiday vacation time off policy?")
+    assert first.cache_hit == "none"
+    assert llm.generate.call_count == 1
+
+    exact = pipeline.ask("  what is the paid   holiday vacation time off policy? ")
+    assert exact.cache_hit == "exact"
+    assert llm.generate.call_count == 1
+
+    semantic = pipeline.ask("Tell me about holiday vacation and PTO time off")
+    assert semantic.cache_hit == "semantic"
+    assert llm.generate.call_count == 1
+
+    assert cache.invalidate() == 1
+    assert cache.stats()["entries"] == 0
+
+    # Test OpenAI-compatible / LLM Gateway client routing without network access.
+    import httpx
+
+    seen_urls: list[str] = []
+
+    class FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"choices": [{"message": {"content": "Gateway ok [chunk-1]."}}]}
+
+    class FakeHttpClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            seen_urls.append(url)
+            return FakeResp()
+
+    monkeypatch.setattr(httpx, "Client", FakeHttpClient)
+    gw_cfg = Settings(
+        llm_provider="openai_compatible",
+        openai_base_url="https://llmgateway.example.com/v1",
+        openai_api_key="gw-test-key",
+        openai_model="gpt-4o-mini",
+    )
+    gw_out = LLMClient(gw_cfg).generate("sys", "user")
+    assert gw_out.provider == "openai_compatible:gpt-4o-mini"
+    assert gw_out.text == "Gateway ok [chunk-1]."
+    assert seen_urls == ["https://llmgateway.example.com/v1/chat/completions"]
+
+    from rag_hybrid.ingest.indexer import create_qdrant_client
+
+    https_q = create_qdrant_client(Settings(qdrant_url="https://rag-hybrid-qdrant.onrender.com", qdrant_api_key="k"))
+    assert https_q._client.rest_uri == "https://rag-hybrid-qdrant.onrender.com:443"
+    explicit_q = create_qdrant_client(Settings(qdrant_url="https://cluster.cloud.qdrant.io:6333", qdrant_api_key="k"))
+    assert explicit_q._client.rest_uri == "https://cluster.cloud.qdrant.io:6333"

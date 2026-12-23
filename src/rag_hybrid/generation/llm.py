@@ -1,4 +1,4 @@
-"""Unified LLM client supporting Gemini API (primary) and local Ollama (fallback)."""
+"""Unified LLM client supporting Gemini API, OpenAI-compatible / LLM Gateway proxy, and local Ollama."""
 
 from __future__ import annotations
 
@@ -94,8 +94,40 @@ class LLMClient:
             raise RuntimeError("Ollama returned an empty response.")
         return LLMOutput(text=text, provider=f"ollama:{self.settings.ollama_model}")
 
+    def _generate_openai_compatible(self, system_prompt: str, user_prompt: str) -> LLMOutput:
+        """Call an OpenAI-compatible Chat Completions endpoint (e.g. LLM Gateway or OpenAI)."""
+        base_url = self.settings.openai_base_url.rstrip("/")
+        url = f"{base_url}/chat/completions"
+        api_key = self.settings.openai_api_key or os.environ.get("OPENAI_API_KEY", "")
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {
+            "model": self.settings.openai_model,
+            "temperature": self.settings.llm_temperature,
+            "max_tokens": self.settings.llm_max_output_tokens,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        with httpx.Client(timeout=60.0) as client:
+            resp = client.post(url, headers=headers, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+
+        choices = data.get("choices") or []
+        message = choices[0].get("message", {}) if choices else {}
+        text = str(message.get("content", "")).strip()
+        if not text:
+            raise RuntimeError("OpenAI-compatible endpoint returned an empty response.")
+        return LLMOutput(text=text, provider=f"openai_compatible:{self.settings.openai_model}")
+
     def generate(self, system_prompt: str, user_prompt: str) -> LLMOutput:
-        """Call configured LLM provider (Gemini primary, Ollama when configured or no Gemini key)."""
+        """Call configured LLM provider (Gemini, OpenAI-compatible / LLM Gateway, or Ollama)."""
+        if self.settings.llm_provider == "openai_compatible":
+            return self._generate_openai_compatible(system_prompt, user_prompt)
         if self.settings.llm_provider == "ollama":
             return self._generate_ollama(system_prompt, user_prompt)
 

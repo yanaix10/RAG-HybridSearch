@@ -7,7 +7,11 @@ from pathlib import Path
 from rag_hybrid.ingest.chunker import chunk_document
 from rag_hybrid.ingest.loader import (
     build_doc_url,
+    build_section_url,
+    clean_html,
     clean_markdown,
+    extract_pdf_markdown,
+    load_document_from_bytes,
     load_handbook_documents,
     parse_frontmatter,
 )
@@ -95,3 +99,84 @@ def test_real_corpus_loads_over_200_docs_if_downloaded() -> None:
     docs = load_handbook_documents(handbook_dir)
     assert len(docs) >= 200
     assert all(d.title and d.url.startswith("https://posthog.com/handbook") for d in docs)
+
+
+def test_html_cleaner_and_section_anchor_urls() -> None:
+    raw_html = """
+    <html>
+      <head><title>Security Handbook</title><script>console.log('skip')</script></head>
+      <body>
+        <nav>Skip navigation menu</nav>
+        <h1>Security Handbook</h1>
+        <h2>MFA &amp; Hardware Keys</h2>
+        <p>All engineers must enable hardware 2FA across production accounts and AWS.</p>
+        <ul><li>Use YubiKey for GitHub and SSO</li></ul>
+      </body>
+    </html>
+    """
+    title, md = clean_html(raw_html)
+    assert title == "Security Handbook"
+    assert "Skip navigation menu" not in md
+    assert "## MFA & Hardware Keys" in md
+    assert "- Use YubiKey for GitHub and SSO" in md
+
+    assert (
+        build_section_url(
+            "https://posthog.com/handbook/company/security",
+            "Security Handbook > MFA & Hardware Keys",
+            title="Security Handbook",
+        )
+        == "https://posthog.com/handbook/company/security#mfa-hardware-keys"
+    )
+    assert (
+        build_section_url(
+            "https://posthog.com/handbook/company/security",
+            "Security Handbook",
+            title="Security Handbook",
+        )
+        == "https://posthog.com/handbook/company/security"
+    )
+
+
+def _build_minimal_pdf(text: str) -> bytes:
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        (
+            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n"
+        ),
+        b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+        f"5 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1") + stream + b"\nendstream endobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objs:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_start = len(out)
+    out.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("latin-1"))
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    out.extend(
+        f"trailer << /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_start}\n%%EOF\n".encode("latin-1")
+    )
+    return bytes(out)
+
+
+def test_pdf_extraction_and_bytes_loader() -> None:
+    pdf_bytes = _build_minimal_pdf("PostHog quarterly compensation band review includes base and equity options")
+    extracted = extract_pdf_markdown(pdf_bytes)
+    assert "## Page 1" in extracted
+    assert "quarterly compensation band review" in extracted
+
+    doc = load_document_from_bytes(
+        Path("policies/comp-guide.pdf"),
+        pdf_bytes,
+        title_override="Compensation Guide PDF",
+    )
+    assert doc is not None
+    assert doc.title == "Compensation Guide PDF"
+    assert doc.doc_id == "policies-comp-guide"
+    assert "quarterly compensation" in doc.content

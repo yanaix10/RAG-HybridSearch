@@ -29,7 +29,10 @@ class HybridEmbedder:
         if self._dense is None:
             with self._lock:
                 if self._dense is None:
-                    self._dense = TextEmbedding(model_name=self.settings.dense_model)
+                    self._dense = TextEmbedding(
+                        model_name=self.settings.dense_model,
+                        threads=self.settings.embedder_threads,
+                    )
         return self._dense
 
     @property
@@ -37,7 +40,10 @@ class HybridEmbedder:
         if self._sparse is None:
             with self._lock:
                 if self._sparse is None:
-                    self._sparse = SparseTextEmbedding(model_name=self.settings.sparse_model)
+                    self._sparse = SparseTextEmbedding(
+                        model_name=self.settings.sparse_model,
+                        threads=self.settings.embedder_threads,
+                    )
         return self._sparse
 
     @property
@@ -45,7 +51,10 @@ class HybridEmbedder:
         if self._reranker is None:
             with self._lock:
                 if self._reranker is None:
-                    self._reranker = TextCrossEncoder(model_name=self.settings.reranker_model)
+                    self._reranker = TextCrossEncoder(
+                        model_name=self.settings.reranker_model,
+                        threads=self.settings.embedder_threads,
+                    )
         return self._reranker
 
     @property
@@ -93,7 +102,12 @@ class HybridEmbedder:
 
 
 @lru_cache(maxsize=1)
-def _cached_embedder(dense_model: str, sparse_model: str, reranker_model: str) -> HybridEmbedder:
+def _cached_embedder(
+    dense_model: str,
+    sparse_model: str,
+    reranker_model: str,
+    embedder_threads: int | None,
+) -> HybridEmbedder:
     settings = get_settings()
     return HybridEmbedder(settings)
 
@@ -101,4 +115,4 @@ def _cached_embedder(dense_model: str, sparse_model: str, reranker_model: str) -
 def get_embedder(settings: Settings | None = None) -> HybridEmbedder:
     """Return a cached HybridEmbedder aligned with active settings."""
     cfg = settings or get_settings()
-    return _cached_embedder(cfg.dense_model, cfg.sparse_model, cfg.reranker_model)
+    return _cached_embedder(cfg.dense_model, cfg.sparse_model, cfg.reranker_model, cfg.embedder_threads)

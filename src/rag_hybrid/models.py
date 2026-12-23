@@ -51,6 +51,7 @@ class RetrievedChunk(BaseModel):
     rrf_score: float | None = None
     rerank_score: float | None = None
     rank: int = 1
+    pre_rerank_rank: int | None = None
 
 
 class ClaimAudit(BaseModel):
@@ -72,9 +73,11 @@ class SourceReference(BaseModel):
     chunk_id: str
     title: str
     url: str
+    section_url: str = ""
     section: str
     score: float
     rerank_score: float | None = None
+    pre_rerank_rank: int | None = None
     snippet: str
     text: str
 
@@ -96,3 +99,5 @@ class AskResponse(BaseModel):
     sources: list[SourceReference] = Field(default_factory=list)
     latency_ms: dict[str, float] = Field(default_factory=dict)
     llm_provider_used: str = ""
+    cache_hit: Literal["none", "exact", "semantic"] = "none"
+    cache_similarity: float | None = None

@@ -6,13 +6,14 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from qdrant_client import QdrantClient, models
 
 from rag_hybrid.config import Settings, get_settings
 from rag_hybrid.ingest.chunker import chunk_documents
-from rag_hybrid.ingest.loader import load_handbook_documents
-from rag_hybrid.models import DocumentChunk
+from rag_hybrid.ingest.loader import load_document_from_bytes, load_handbook_documents
+from rag_hybrid.models import DocumentChunk, HandbookDocument
 from rag_hybrid.retrieval.embedder import HybridEmbedder, get_embedder
 
 
@@ -37,7 +38,12 @@ def create_qdrant_client(settings: Settings | None = None) -> QdrantClient:
     if url in (":local:", "local"):
         cfg.qdrant_local_path.mkdir(parents=True, exist_ok=True)
         return QdrantClient(path=str(cfg.qdrant_local_path))
-    return QdrantClient(url=url, api_key=cfg.qdrant_api_key or None, timeout=60)
+    parsed = urlparse(url)
+    kwargs: dict[str, object] = {"url": url, "api_key": cfg.qdrant_api_key or None, "timeout": 60}
+    if parsed.scheme == "https" and parsed.port is None:
+        # Render / reverse-proxied HTTPS URLs listen on 443 rather than Qdrant's default 6333.
+        kwargs["port"] = 443
+    return QdrantClient(**kwargs)
 
 
 def chunk_point_id(chunk_id: str) -> str:
@@ -72,11 +78,17 @@ def ensure_hybrid_collection(
                 )
             },
         )
-        for field_name in ("doc_id", "title", "section"):
+        payload_indexes = {
+            "doc_id": models.PayloadSchemaType.KEYWORD,
+            "title": models.PayloadSchemaType.KEYWORD,
+            "section": models.PayloadSchemaType.KEYWORD,
+            "chunk_index": models.PayloadSchemaType.INTEGER,
+        }
+        for field_name, field_schema in payload_indexes.items():
             client.create_payload_index(
                 collection_name=collection_name,
                 field_name=field_name,
-                field_schema=models.PayloadSchemaType.KEYWORD,
+                field_schema=field_schema,
             )
 
 
@@ -128,21 +140,19 @@ def upsert_chunks(
     return total
 
 
-def index_corpus(
+def index_documents(
+    docs: list[HandbookDocument],
+    *,
     settings: Settings | None = None,
-    docs_dir: Path | None = None,
-    recreate: bool = True,
+    recreate: bool = False,
     batch_size: int = 64,
     client: QdrantClient | None = None,
     embedder: HybridEmbedder | None = None,
     show_progress: bool = False,
 ) -> IndexSummary:
-    """Load docs, chunk by headings, embed dense+BM25, and index into Qdrant."""
+    """Chunk, embed (Dense + BM25), and upsert a list of loaded documents into Qdrant."""
     t0 = time.perf_counter()
     cfg = settings or get_settings()
-    target_docs_dir = docs_dir or cfg.docs_dir
-
-    docs = load_handbook_documents(target_docs_dir, base_url=cfg.base_docs_url)
     chunks = chunk_documents(
         docs,
         max_words=cfg.chunk_max_words,
@@ -179,3 +189,86 @@ def index_corpus(
         elapsed_seconds=elapsed,
         points_in_collection=int(count_res.count),
     )
+
+
+def index_corpus(
+    settings: Settings | None = None,
+    docs_dir: Path | None = None,
+    recreate: bool = True,
+    batch_size: int = 64,
+    client: QdrantClient | None = None,
+    embedder: HybridEmbedder | None = None,
+    show_progress: bool = False,
+) -> IndexSummary:
+    """Load docs from disk, chunk by headings, embed dense+BM25, and index into Qdrant."""
+    cfg = settings or get_settings()
+    target_docs_dir = docs_dir or cfg.docs_dir
+    docs = load_handbook_documents(target_docs_dir, base_url=cfg.base_docs_url)
+    return index_documents(
+        docs,
+        settings=cfg,
+        recreate=recreate,
+        batch_size=batch_size,
+        client=client,
+        embedder=embedder,
+        show_progress=show_progress,
+    )
+
+
+def ingest_single_path(
+    path: Path,
+    *,
+    settings: Settings | None = None,
+    title: str | None = None,
+    url: str | None = None,
+    client: QdrantClient | None = None,
+    embedder: HybridEmbedder | None = None,
+) -> tuple[HandbookDocument, IndexSummary]:
+    """Incrementally ingest a single .md/.mdx/.html/.txt/.pdf file without wiping the index."""
+    cfg = settings or get_settings()
+    if path.is_dir():
+        docs = load_handbook_documents(path, base_url=cfg.base_docs_url)
+        if not docs:
+            raise ValueError(f"No ingestible documents found under {path}")
+        summary = index_documents(docs, settings=cfg, recreate=False, client=client, embedder=embedder)
+        return docs[0], summary
+
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {path}")
+    doc = load_document_from_bytes(
+        Path(path.name),
+        path.read_bytes(),
+        base_url=cfg.base_docs_url,
+        title_override=title,
+        url_override=url,
+    )
+    if doc is None:
+        raise ValueError(f"Document '{path.name}' was empty or shorter than minimum word threshold.")
+    summary = index_documents([doc], settings=cfg, recreate=False, client=client, embedder=embedder)
+    return doc, summary
+
+
+def ingest_uploaded_bytes(
+    filename: str,
+    raw_bytes: bytes,
+    *,
+    settings: Settings | None = None,
+    title: str | None = None,
+    url: str | None = None,
+    client: QdrantClient | None = None,
+    embedder: HybridEmbedder | None = None,
+) -> tuple[HandbookDocument, IndexSummary]:
+    """Incrementally clean, chunk, and index an uploaded document payload into Qdrant."""
+    cfg = settings or get_settings()
+    safe_name = Path(filename).name
+    doc = load_document_from_bytes(
+        Path(safe_name),
+        raw_bytes,
+        base_url=cfg.base_docs_url,
+        title_override=title,
+        url_override=url,
+    )
+    if doc is None:
+        raise ValueError(f"Uploaded document '{safe_name}' contained too little text to index.")
+    summary = index_documents([doc], settings=cfg, recreate=False, client=client, embedder=embedder)
+    return doc, summary

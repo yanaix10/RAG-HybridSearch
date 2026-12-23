@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -11,6 +12,8 @@ from rag_hybrid.config import Settings, get_settings
 from rag_hybrid.ingest.indexer import create_qdrant_client
 from rag_hybrid.models import RetrievedChunk, SearchMode
 from rag_hybrid.retrieval.embedder import HybridEmbedder, get_embedder
+
+logger = logging.getLogger(__name__)
 
 
 def _point_to_chunk(
@@ -143,12 +146,19 @@ class HybridSearcher:
         timings["rerank_ms"] = round((time.perf_counter() - t_rerank) * 1000, 2)
 
         for chunk, r_score in zip(candidates, scores, strict=True):
+            chunk.pre_rerank_rank = chunk.rank
             chunk.rerank_score = r_score
             chunk.score = r_score
 
         reranked = sorted(candidates, key=lambda c: c.score, reverse=True)[:k]
         for idx, chunk in enumerate(reranked, start=1):
             chunk.rank = idx
+
+        shifts = [
+            f"{c.chunk_id}(RRF #{c.pre_rerank_rank}->#{c.rank}:{c.score:.2f})"
+            for c in reranked
+        ]
+        logger.info("Cross-encoder reranked %d -> %d chunks: %s", len(candidates), len(reranked), ", ".join(shifts))
 
         return reranked, timings
 

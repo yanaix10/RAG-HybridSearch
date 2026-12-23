@@ -176,9 +176,22 @@ function renderAskResponse(data) {
   });
 
   const lat = data.latency_ms || {};
-  $("#latency-strip").innerHTML = Object.entries(lat)
-    .map(([k, v]) => `<span>${escapeHtml(k)}: <strong>${escapeHtml(v)}ms</strong></span>`)
-    .join("");
+  const cacheTag =
+    data.cache_hit && data.cache_hit !== "none"
+      ? [
+          `<span>cache: <strong>${escapeHtml(data.cache_hit)}${
+            data.cache_similarity && data.cache_hit === "semantic"
+              ? ` (${Number(data.cache_similarity).toFixed(2)})`
+              : ""
+          }</strong></span>`,
+        ]
+      : [];
+  $("#latency-strip").innerHTML = [
+    ...cacheTag,
+    ...Object.entries(lat).map(
+      ([k, v]) => `<span>${escapeHtml(k)}: <strong>${escapeHtml(v)}ms</strong></span>`
+    ),
+  ].join("");
 
   const audits = data.claim_audits || [];
   $("#audit-summary").textContent = audits.length
@@ -208,11 +221,14 @@ function renderAskResponse(data) {
   $("#sources-count").textContent = `${sources.length} passages`;
   $("#sources-list").innerHTML = sources
     .map(
-      (s) => `
+      (s, idx) => `
     <div id="src-${escapeHtml(s.chunk_id)}" class="source-card">
       <div class="source-top">
-        <a class="source-title" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>
-        <span class="source-score">${s.rerank_score !== null ? `rerank ${s.rerank_score}` : `score ${s.score}`}</span>
+        <a class="source-title" href="${escapeHtml(s.section_url || s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>
+        <div class="source-badges">
+          ${s.pre_rerank_rank ? `<span class="rank-shift">RRF #${s.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
+          <span class="source-score">${s.rerank_score !== null ? `rerank ${s.rerank_score}` : `score ${s.score}`}</span>
+        </div>
       </div>
       <div class="source-section">${escapeHtml(s.section)}</div>
       <div class="source-id">${escapeHtml(s.chunk_id)}</div>
@@ -264,7 +280,10 @@ $("#compare-form").addEventListener("submit", async (e) => {
             <div class="compare-item">
               <div class="source-top">
                 <a class="source-title" href="${escapeHtml(c.url)}" target="_blank" rel="noopener">#${idx + 1} ${escapeHtml(c.title)}</a>
-                <span class="source-score">${c.score.toFixed(3)}</span>
+                <div class="source-badges">
+                  ${c.pre_rerank_rank ? `<span class="rank-shift">RRF #${c.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
+                  <span class="source-score">${c.score.toFixed(3)}</span>
+                </div>
               </div>
               <div class="source-section">${escapeHtml(c.section)}</div>
               <div class="source-id">${escapeHtml(c.chunk_id)}</div>
@@ -377,6 +396,36 @@ async function loadEval() {
     container.innerHTML = `<div class="state-banner state-error">Failed to load evaluation metrics: ${escapeHtml(err.message)}</div>`;
   }
 }
+
+$("#ingest-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fileInput = $("#ingest-file");
+  const file = fileInput?.files?.[0];
+  if (!file) return;
+
+  const btn = $("#ingest-btn");
+  const statusEl = $("#reindex-status");
+  btn.disabled = true;
+  btn.textContent = "Uploading...";
+  statusEl.textContent = `Chunking and indexing ${file.name}...`;
+  statusEl.classList.remove("hidden");
+
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch("/api/ingest", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Upload failed");
+    await refreshHealth();
+    fileInput.value = "";
+    statusEl.textContent = `Indexed "${data.title}" (${data.chunks_indexed} chunks, ${data.points_in_collection} total points in collection) in ${data.elapsed_seconds}s.`;
+  } catch (err) {
+    statusEl.textContent = `Upload error: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Upload & Index";
+  }
+});
 
 $("#reindex-btn").addEventListener("click", async () => {
   const confirmed = window.confirm(

@@ -8,7 +8,9 @@ from typing import Literal
 from rag_hybrid.config import Settings, get_settings
 from rag_hybrid.generation.llm import LLMClient
 from rag_hybrid.generation.verifier import verify_citations
+from rag_hybrid.ingest.loader import build_section_url
 from rag_hybrid.models import AskResponse, RetrievedChunk, SearchMode, SourceReference
+from rag_hybrid.retrieval.cache import SemanticResponseCache
 from rag_hybrid.retrieval.searcher import HybridSearcher
 
 REFUSAL_SENTINEL = "REFUSE_INSUFFICIENT_EVIDENCE"
@@ -66,9 +68,11 @@ def _to_sources(chunks: list[RetrievedChunk], cited_ids: list[str]) -> list[Sour
                 chunk_id=c.chunk_id,
                 title=c.title,
                 url=c.url,
+                section_url=build_section_url(c.url, c.section, title=c.title),
                 section=c.section,
                 score=round(c.score, 4),
                 rerank_score=round(c.rerank_score, 4) if c.rerank_score is not None else None,
+                pre_rerank_rank=c.pre_rerank_rank,
                 snippet=snippet,
                 text=c.text,
             )
@@ -84,10 +88,17 @@ class GroundedRAGPipeline:
         settings: Settings | None = None,
         searcher: HybridSearcher | None = None,
         llm: LLMClient | None = None,
+        cache: SemanticResponseCache | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.searcher = searcher or HybridSearcher(self.settings)
         self.llm = llm or LLMClient(self.settings)
+        self.cache = cache or SemanticResponseCache(
+            enabled=self.settings.semantic_cache_enabled,
+            threshold=self.settings.semantic_cache_threshold,
+            max_entries=self.settings.semantic_cache_max_entries,
+            ttl_seconds=self.settings.semantic_cache_ttl_seconds,
+        )
 
     def ask(
         self,
@@ -96,11 +107,29 @@ class GroundedRAGPipeline:
         mode: SearchMode = "hybrid_rerank",
         top_k: int | None = None,
         citation_mode: Literal["drop", "flag"] | None = None,
+        use_cache: bool = True,
     ) -> AskResponse:
         """Answer a user question with grounded citations or polite refusal."""
         t_total = time.perf_counter()
         query = question.strip()
         verify_mode = citation_mode or self.settings.citation_mode
+
+        query_vec: list[float] | None = None
+        if use_cache and self.cache.enabled:
+            cached, hit_type, hit_sim, query_vec = self.cache.lookup(
+                query,
+                mode=mode,
+                top_k=top_k,
+                citation_mode=verify_mode,
+                embed_fn=self.searcher.embedder.embed_query_dense,
+            )
+            if cached is not None:
+                cache_ms = round((time.perf_counter() - t_total) * 1000, 2)
+                cached.question = query
+                cached.cache_hit = hit_type
+                cached.cache_similarity = hit_sim
+                cached.latency_ms = {"cache_ms": cache_ms, "total_ms": cache_ms}
+                return cached
 
         t_ret = time.perf_counter()
         chunks, retrieval_timings = self.searcher.search(query, mode=mode, top_k=top_k)
@@ -206,7 +235,7 @@ class GroundedRAGPipeline:
                 llm_provider_used=llm_out.provider,
             )
 
-        return AskResponse(
+        response = AskResponse(
             question=query,
             answer=ver.verified_answer,
             raw_answer=raw_answer,
@@ -228,3 +257,15 @@ class GroundedRAGPipeline:
             },
             llm_provider_used=llm_out.provider,
         )
+        if use_cache and self.cache.enabled:
+            if query_vec is None:
+                query_vec = self.searcher.embedder.embed_query_dense(query)
+            self.cache.store(
+                query,
+                response,
+                mode=mode,
+                top_k=top_k,
+                citation_mode=verify_mode,
+                query_vec=query_vec,
+            )
+        return response

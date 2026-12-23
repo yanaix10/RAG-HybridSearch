@@ -117,14 +117,17 @@ rag-cli reindex --download            # Re-sync and cleanly rebuild Qdrant colle
 .venv/bin/pytest -v                   # Run unit and integration tests
 ```
 
-### Option 3: Cloud Deployment (Render + Vercel + Qdrant Cloud)
+### Option 3: Zero-Card Cloud Deployment (Render Blueprint + Vercel)
 
-1. **Qdrant Cloud (Free 1 GB cluster):** Create a cluster, then index the 406 docs once from your machine:
-   ```bash
-   QDRANT_URL="https://YOUR-CLUSTER.cloud.qdrant.io:6333" QDRANT_API_KEY="YOUR_KEY" ./scripts/reindex.sh
-   ```
-2. **Backend on Render:** Deploy via the included [`render.yaml`](render.yaml) Blueprint (Docker runtime, `/api/health` check) and set `GEMINI_API_KEY`, `QDRANT_URL`, and `QDRANT_API_KEY`.
-3. **Frontend on Vercel:** Import the repo on Vercel (uses [`vercel.json`](vercel.json) to serve `src/rag_hybrid/static` and proxy `/api/*` to your Render backend URL).
+No credit card or external vector SaaS account required — [`render.yaml`](render.yaml) deploys both a pre-indexed Qdrant service (auto-restoring the `4,887`-chunk snapshot from GitHub Releases) and the FastAPI backend on Render's Free tier:
+
+1. **Deploy the Blueprint on Render:** Choose **New + → Blueprint** and connect `yanaix10/RAG-HybridSearch`. Render creates `rag-hybrid-qdrant` (auto-generating `QDRANT__SERVICE__API_KEY`) and `rag-hybrid-search` (wiring `QDRANT_API_KEY` automatically).
+2. **Set the two prompted secrets on `rag-hybrid-search`:**
+   - `GEMINI_API_KEY`: Your Gemini API key
+   - `QDRANT_URL`: Copy the `https://rag-hybrid-qdrant-...onrender.com` URL assigned to your `rag-hybrid-qdrant` service
+3. **Update API proxy on Vercel (if hostname differs):** Replace the Render URL in [`vercel.json`](vercel.json) if Render assigned a suffixed hostname for `rag-hybrid-search`, then push to `main`.
+
+*(Prefer Qdrant Cloud instead? Delete the `rag-hybrid-qdrant` block in `render.yaml`, seed Qdrant Cloud with `QDRANT_URL="https://YOUR-CLUSTER.cloud.qdrant.io:6333" QDRANT_API_KEY="YOUR_KEY" ./scripts/reindex.sh`, and set `QDRANT_URL` + `QDRANT_API_KEY` directly.)*
 
 ---
 

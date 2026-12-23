@@ -223,7 +223,7 @@ def run_generation_and_ragas(
             continue
 
         t_gen = time.perf_counter()
-        res = pipeline.ask(item["question"], mode=mode, top_k=6, citation_mode="drop")
+        res = pipeline.ask(item["question"], mode=mode, top_k=6, citation_mode="drop", use_cache=False)
         rec = {
             "id": qid,
             "question": item["question"],
@@ -282,7 +282,7 @@ def evaluate_refusals(pipeline: GroundedRAGPipeline, probes: list[dict[str, Any]
     """Measure refusal accuracy on out-of-scope / unanswerable probes."""
     results = []
     for p in probes:
-        res = pipeline.ask(p["question"], mode="hybrid_rerank")
+        res = pipeline.ask(p["question"], mode="hybrid_rerank", use_cache=False)
         results.append(
             {
                 "id": p["id"],

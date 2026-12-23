@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[dev]"
+
+      - name: Syntax check
+        run: python -m compileall -q src eval scripts
+
+      - name: Validate evaluation report thresholds
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("eval/results/latest_eval.json")
+          assert path.exists(), "Missing eval/results/latest_eval.json"
+          data = json.loads(path.read_text(encoding="utf-8"))
+          rerank = data["retrieval_comparison"]["hybrid_rerank"]
+          guard = data["guardrails"]
+          assert rerank["doc_recall_at_5"] >= 0.90, f"Recall@5 regressed: {rerank}"
+          assert guard["refusal_accuracy"] >= 0.95, f"Refusal accuracy regressed: {guard}"
+          print("Eval gates OK:", rerank["doc_recall_at_5"], guard["refusal_accuracy"])
+          PY
+
+      - name: Run unit and integration tests
+        run: pytest -v
