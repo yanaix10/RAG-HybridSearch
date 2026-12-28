@@ -82,3 +82,7 @@ docker compose up -d qdrant
 
 - **Backend & Qdrant (`render.yaml`):** Deploy as a Render Blueprint (`rag-hybrid-qdrant` restores the pre-built 4,887-chunk snapshot automatically; set `GEMINI_API_KEY` and `QDRANT_URL` on `rag-hybrid-search`).
 - **Frontend (`vercel.json`):** Serves `src/rag_hybrid/static` and proxies `/api/*` to the Render backend URL.
+
+---
+
+Thank you.
