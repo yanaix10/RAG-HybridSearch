@@ -82,7 +82,7 @@ def test_api_endpoints_health_ask_compare_eval(tmp_path: Path) -> None:
 
     home = client.get("/")
     assert home.status_code == 200
-    assert "Handbook Search" in home.text
+    assert "Hybrid Search RAG" in home.text
 
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200

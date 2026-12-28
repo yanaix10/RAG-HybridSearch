@@ -3,53 +3,86 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Handbook Search — Hybrid RAG &amp; Citation Verification</title>
+  <title>Hybrid Search RAG — Grounded Retrieval &amp; Citation Verification</title>
   <link rel="icon" type="image/png" href="/static/logo.png" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Text:wght@400;500;700&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261225e" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <img src="/static/logo.png" alt="Handbook Search logo" class="brand-logo" />
+        <div class="brand-logo-box">
+          <img src="/static/logo.png" alt="Hybrid Search RAG logo" class="brand-logo" />
+        </div>
         <div class="brand-text">
-          <h1>Handbook Search</h1>
-          <p class="subtitle">PostHog Company Handbook · Hybrid Retrieval &amp; Verified Answers</p>
+          <h1>Hybrid Search RAG</h1>
+          <p class="subtitle">Grounded Q&amp;A across 406 Handbook Docs · Dense + BM25 RRF · Cross-Encoder &amp; Citation Audit</p>
         </div>
       </div>
       <div class="status-cluster">
-        <span id="health-badge" class="status-pill status-neutral">Checking index...</span>
+        <div id="health-badge" class="status-pill status-neutral" aria-live="polite">
+          <svg class="status-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>
+          </svg>
+          <span>Checking...</span>
+        </div>
       </div>
     </div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="qa" role="tab">Ask Handbook</button>
-      <button class="tab" data-tab="compare" role="tab">Compare Retrieval</button>
-      <button class="tab" data-tab="eval" role="tab">Benchmarks</button>
+    <nav class="tabs-bar" aria-label="Workspace navigation">
+      <div class="tabs-track" role="tablist">
+        <div id="tab-hover-indicator" class="tab-hover-indicator" aria-hidden="true"></div>
+        <div id="tab-active-indicator" class="tab-active-indicator" aria-hidden="true"></div>
+        <button class="tab active" data-tab="qa" role="tab" aria-selected="true">Ask Handbook</button>
+        <button class="tab" data-tab="compare" role="tab" aria-selected="false">Compare Retrieval</button>
+        <button class="tab" data-tab="eval" role="tab" aria-selected="false">Benchmarks</button>
+      </div>
     </nav>
   </header>
 
   <main class="workspace">
     <!-- TAB 1: Ask Handbook -->
     <section id="tab-qa" class="tab-panel active">
-      <form id="ask-form" class="query-bar">
-        <input
-          id="question-input"
-          type="text"
-          placeholder="Ask a question about PostHog policies, compensation, engineering, or culture..."
-          autocomplete="off"
-          required
-        />
-        <button id="ask-btn" type="submit" class="btn btn-primary">Search</button>
-      </form>
+      <div class="qa-toolbar">
+        <form id="ask-form" class="query-bar">
+          <svg class="query-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input
+            id="question-input"
+            type="text"
+            placeholder="Ask PostHog handbook..."
+            autocomplete="off"
+            required
+          />
+          <button id="ask-btn" type="submit" class="btn btn-primary">Search</button>
+        </form>
 
-      <div class="sample-row">
-        <span class="sample-label">Examples:</span>
-        <button type="button" class="sample-link" data-q="What is PostHog's monthly User Limit in Brex and what does it cover?">Brex User Limit</button>
-        <button type="button" class="sample-link" data-q="How does PostHog handle time off and holidays?">Time off policy</button>
-        <button type="button" class="sample-link" data-q="How does PostHog decide whether to build a new product?">New product strategy</button>
-        <button type="button" class="sample-link" data-q="How does PostHog calculate salary and compensation?">Compensation model</button>
-        <button type="button" class="sample-link" data-q="What is PostHog's policy on lunar mining allowances?">Out-of-scope test</button>
+        <div class="sample-row">
+          <button type="button" class="sample-link" data-q="What is PostHog's monthly User Limit in Brex and what does it cover?">
+            <svg class="tag-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Brex User Limit</span>
+          </button>
+          <button type="button" class="sample-link" data-q="How does PostHog handle time off and holidays?">
+            <svg class="tag-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Time off policy</span>
+          </button>
+          <button type="button" class="sample-link" data-q="How does PostHog decide whether to build a new product?">
+            <svg class="tag-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>New product strategy</span>
+          </button>
+          <button type="button" class="sample-link" data-q="How does PostHog calculate salary and compensation?">
+            <svg class="tag-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Compensation model</span>
+          </button>
+          <button type="button" class="sample-link" data-q="What is PostHog's policy on lunar mining allowances?">
+            <svg class="tag-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span>Out-of-scope test</span>
+          </button>
+        </div>
       </div>
 
       <div id="qa-loading" class="state-banner state-loading hidden">
@@ -59,7 +92,7 @@
 
       <div id="qa-results" class="qa-layout hidden">
         <div class="qa-primary">
-          <section class="panel">
+          <section class="panel panel-answer">
             <div class="panel-header">
               <h2>Answer</h2>
               <div class="header-meta">
@@ -71,7 +104,7 @@
             <div id="latency-strip" class="latency-strip"></div>
           </section>
 
-          <section class="panel">
+          <section class="panel panel-audit">
             <div class="panel-header">
               <h2>Citation Audit</h2>
               <span id="audit-summary" class="meta-text"></span>
@@ -95,10 +128,13 @@
     <!-- TAB 2: Compare Retrieval -->
     <section id="tab-compare" class="tab-panel">
       <form id="compare-form" class="query-bar">
+        <svg class="query-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
         <input
           id="compare-input"
           type="text"
-          placeholder="Compare retrieval ranking across all four methods, e.g. 'SOC 2 MFA compliance' or 'default alive growth rate'..."
+          placeholder="Compare retrieval ranking, e.g. 'SOC 2 MFA compliance' or 'Brex User Limit'..."
           autocomplete="off"
           required
         />
@@ -135,6 +171,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261225d"></script>
 </body>
 </html>

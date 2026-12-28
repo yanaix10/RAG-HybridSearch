@@ -74,33 +74,80 @@ function renderAnswerHtml(text) {
   return blocks.join("");
 }
 
-async function refreshHealth() {
+const STATUS_ICONS = {
+  ok: '<svg class="status-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  warn: '<svg class="status-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  err: '<svg class="status-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+  neutral: '<svg class="status-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg>',
+};
+
+function setHealthTag(variant, label) {
   const badge = $("#health-badge");
+  badge.className = `status-pill status-${variant}`;
+  badge.innerHTML = `${STATUS_ICONS[variant] || ""}<span>${escapeHtml(label)}</span>`;
+}
+
+async function refreshHealth() {
   try {
     const res = await fetch("/api/health");
     const data = await res.json();
     if (data.status === "ok") {
-      badge.className = "status-pill status-ok";
-      badge.textContent = `Index Ready · ${data.chunks_indexed.toLocaleString()} chunks`;
+      setHealthTag("ok", `Indexed · ${Number(data.chunks_indexed).toLocaleString()}`);
     } else {
-      badge.className = "status-pill status-warn";
-      badge.textContent = "Index Empty — Rebuild in Benchmarks";
+      setHealthTag("warn", "Not Indexed · 0");
     }
   } catch {
-    badge.className = "status-pill status-err";
-    badge.textContent = "API Offline";
+    setHealthTag("err", "API Offline");
   }
 }
 
+const tabHoverIndicator = $("#tab-hover-indicator");
+const tabActiveIndicator = $("#tab-active-indicator");
+
+function syncActiveTabIndicator(el) {
+  if (!el || !tabActiveIndicator) return;
+  tabActiveIndicator.style.left = `${el.offsetLeft}px`;
+  tabActiveIndicator.style.width = `${el.offsetWidth}px`;
+}
+
 $$(".tab").forEach((btn) => {
+  btn.addEventListener("mouseenter", () => {
+    if (!tabHoverIndicator) return;
+    tabHoverIndicator.style.left = `${btn.offsetLeft}px`;
+    tabHoverIndicator.style.width = `${btn.offsetWidth}px`;
+    tabHoverIndicator.style.opacity = "1";
+  });
+
+  btn.addEventListener("mouseleave", () => {
+    if (tabHoverIndicator) tabHoverIndicator.style.opacity = "0";
+  });
+
   btn.addEventListener("click", () => {
-    $$(".tab").forEach((b) => b.classList.remove("active"));
+    $$(".tab").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
     $$(".tab-panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    syncActiveTabIndicator(btn);
     $(`#tab-${btn.dataset.tab}`).classList.add("active");
     if (btn.dataset.tab === "eval") loadEval();
   });
 });
+
+requestAnimationFrame(() => syncActiveTabIndicator($(".tab.active")));
+window.addEventListener("resize", () => syncActiveTabIndicator($(".tab.active")));
+
+function formatProviderLabel(rawProvider) {
+  if (!rawProvider) return "";
+  if (rawProvider === "retrieval_gate") return "Retrieval Gate";
+  if (rawProvider.startsWith("gemini:")) {
+    const model = rawProvider.slice("gemini:".length).replace(/^gemini-/i, "");
+    return `Gemini ${model.replaceAll("-", " ").replace(/\bflash lite\b/i, "Flash Lite")}`;
+  }
+  return rawProvider;
+}
 
 $$(".sample-link").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -118,6 +165,7 @@ $("#ask-form").addEventListener("submit", async (e) => {
   $("#qa-error").classList.add("hidden");
   $("#qa-results").classList.add("hidden");
   $("#ask-btn").disabled = true;
+  $$(".sample-link").forEach((b) => (b.disabled = true));
 
   try {
     const res = await fetch("/api/ask", {
@@ -141,8 +189,14 @@ $("#ask-form").addEventListener("submit", async (e) => {
   } finally {
     $("#qa-loading").classList.add("hidden");
     $("#ask-btn").disabled = false;
+    $$(".sample-link").forEach((b) => (b.disabled = false));
   }
 });
+
+function formatAuditClaim(rawClaim) {
+  const cleaned = String(rawClaim ?? "").replace(/\s+([.,!?;:])/g, "$1").trim();
+  return formatInlineMarkdown(escapeHtml(cleaned));
+}
 
 function renderAskResponse(data) {
   const vBadge = $("#verification-badge");
@@ -160,8 +214,91 @@ function renderAskResponse(data) {
     vBadge.textContent = `Flagged · ${data.verified_claim_count}/${data.total_claim_count} verified`;
   }
 
-  $("#provider-badge").textContent = data.llm_provider_used ? `Model: ${data.llm_provider_used}` : "";
+  $("#provider-badge").textContent = formatProviderLabel(data.llm_provider_used);
   $("#answer-body").innerHTML = renderAnswerHtml(data.answer);
+
+  const lat = data.latency_ms || {};
+  const timingParts = [];
+  if (data.cache_hit && data.cache_hit !== "none") {
+    const simText =
+      data.cache_similarity && data.cache_hit === "semantic"
+        ? ` (${Number(data.cache_similarity).toFixed(2)})`
+        : "";
+    timingParts.push(`<span>Cache: <strong>${escapeHtml(data.cache_hit)}${simText}</strong></span>`);
+  }
+  if (lat.total_ms !== undefined) timingParts.push(`<span>Total: <strong>${escapeHtml(lat.total_ms)} ms</strong></span>`);
+  if (lat.retrieve_ms !== undefined) timingParts.push(`<span>Retrieval: <strong>${escapeHtml(lat.retrieve_ms)} ms</strong></span>`);
+  if (lat.generate_ms !== undefined) timingParts.push(`<span>Generation: <strong>${escapeHtml(lat.generate_ms)} ms</strong></span>`);
+  $("#latency-strip").innerHTML = timingParts.join("");
+
+  const audits = data.claim_audits || [];
+  $("#audit-summary").textContent = audits.length
+    ? `${data.verified_claim_count} of ${data.total_claim_count} claims verified`
+    : data.refusal_reason || "No claims checked";
+
+  const checkIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+  const errIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>';
+
+  $("#audit-list").innerHTML = audits.length
+    ? audits
+        .map((a) => {
+          const isKept = a.action === "kept";
+          const sourceLinks = a.cited_chunk_ids.length
+            ? a.cited_chunk_ids
+                .map(
+                  (cid) =>
+                    `<a href="#src-${escapeHtml(cid)}" class="cite-pill" data-cid="${escapeHtml(cid)}">${escapeHtml(cid)}</a>`
+                )
+                .join("")
+            : '<span class="audit-overlap">No source</span>';
+
+          return `
+      <div class="audit-item ${escapeHtml(a.action)}">
+        <div class="audit-header">
+          <div class="audit-badges">
+            <span class="audit-pill ${isKept ? "audit-pill-ok" : "audit-pill-err"}">
+              ${isKept ? checkIcon : errIcon}
+              <span>${escapeHtml(isKept ? "Verified" : a.action === "dropped" ? "Dropped" : "Flagged")}</span>
+            </span>
+            <span class="audit-overlap">${(a.overlap_score * 100).toFixed(0)}% match</span>
+          </div>
+          <div class="audit-sources">${sourceLinks}</div>
+        </div>
+        <div class="audit-claim">${formatAuditClaim(a.claim)}</div>
+        ${!isKept && a.reason ? `<div class="audit-reason">${escapeHtml(a.reason)}</div>` : ""}
+        ${
+          a.evidence_snippet
+            ? `<details class="audit-details"><summary>View matched passage</summary><div class="evidence-quote">"${escapeHtml(cleanSnippet(a.evidence_snippet, 240))}"</div></details>`
+            : ""
+        }
+      </div>`;
+        })
+        .join("")
+    : `<div class="meta-text">${escapeHtml(data.refusal_reason || "No statements required verification.")}</div>`;
+
+  const sources = data.sources || [];
+  $("#sources-count").textContent = `${sources.length} passages`;
+  $("#sources-list").innerHTML = sources
+    .map((s, idx) => {
+      const rankMoved = s.pre_rerank_rank && s.pre_rerank_rank !== idx + 1;
+      return `
+    <div id="src-${escapeHtml(s.chunk_id)}" class="source-card">
+      <div class="source-top">
+        <a class="source-title" href="${escapeHtml(s.section_url || s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>
+        <div class="source-badges">
+          ${rankMoved ? `<span class="rank-shift">RRF #${s.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
+          <span class="source-score">${s.rerank_score !== null ? `rerank ${s.rerank_score}` : `score ${s.score}`}</span>
+        </div>
+      </div>
+      <div class="source-section">${escapeHtml(s.section)}</div>
+      <div class="source-preview">${escapeHtml(cleanSnippet(s.text, 150))}</div>
+      <details class="source-details">
+        <summary>Full passage · <span class="source-id">${escapeHtml(s.chunk_id)}</span></summary>
+        <div class="source-text">${escapeHtml(s.text)}</div>
+      </details>
+    </div>`;
+    })
+    .join("");
 
   $$(".cite-pill").forEach((el) => {
     el.addEventListener("click", (evt) => {
@@ -174,72 +311,6 @@ function renderAskResponse(data) {
       }
     });
   });
-
-  const lat = data.latency_ms || {};
-  const cacheTag =
-    data.cache_hit && data.cache_hit !== "none"
-      ? [
-          `<span>cache: <strong>${escapeHtml(data.cache_hit)}${
-            data.cache_similarity && data.cache_hit === "semantic"
-              ? ` (${Number(data.cache_similarity).toFixed(2)})`
-              : ""
-          }</strong></span>`,
-        ]
-      : [];
-  $("#latency-strip").innerHTML = [
-    ...cacheTag,
-    ...Object.entries(lat).map(
-      ([k, v]) => `<span>${escapeHtml(k)}: <strong>${escapeHtml(v)}ms</strong></span>`
-    ),
-  ].join("");
-
-  const audits = data.claim_audits || [];
-  $("#audit-summary").textContent = audits.length
-    ? `${data.verified_claim_count} verified of ${data.total_claim_count} statements`
-    : data.refusal_reason || "No claims checked";
-
-  $("#audit-list").innerHTML = audits.length
-    ? audits
-        .map(
-          (a) => `
-      <div class="audit-item ${escapeHtml(a.action)}">
-        <div class="audit-claim">
-          <span class="audit-status-tag">${escapeHtml(a.action === "kept" ? "Verified" : a.action)}</span>
-          ${escapeHtml(a.claim)}
-        </div>
-        <div class="audit-meta">
-          <span>Source ID: ${a.cited_chunk_ids.length ? escapeHtml(a.cited_chunk_ids.join(", ")) : "none"}</span>
-          <span>Match: ${(a.overlap_score * 100).toFixed(0)}% · ${escapeHtml(a.reason)}</span>
-        </div>
-        ${a.evidence_snippet ? `<div class="evidence-quote">Matched Passage: "${escapeHtml(cleanSnippet(a.evidence_snippet, 240))}"</div>` : ""}
-      </div>`
-        )
-        .join("")
-    : `<div class="meta-text">${escapeHtml(data.refusal_reason || "No statements required verification.")}</div>`;
-
-  const sources = data.sources || [];
-  $("#sources-count").textContent = `${sources.length} passages`;
-  $("#sources-list").innerHTML = sources
-    .map(
-      (s, idx) => `
-    <div id="src-${escapeHtml(s.chunk_id)}" class="source-card">
-      <div class="source-top">
-        <a class="source-title" href="${escapeHtml(s.section_url || s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>
-        <div class="source-badges">
-          ${s.pre_rerank_rank ? `<span class="rank-shift">RRF #${s.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
-          <span class="source-score">${s.rerank_score !== null ? `rerank ${s.rerank_score}` : `score ${s.score}`}</span>
-        </div>
-      </div>
-      <div class="source-section">${escapeHtml(s.section)}</div>
-      <div class="source-id">${escapeHtml(s.chunk_id)}</div>
-      <div class="source-preview">${escapeHtml(cleanSnippet(s.text, 160))}</div>
-      <details class="source-details">
-        <summary>Full passage</summary>
-        <div class="source-text">${escapeHtml(s.text)}</div>
-      </details>
-    </div>`
-    )
-    .join("");
 
   $("#qa-results").classList.remove("hidden");
 }
@@ -281,12 +352,11 @@ $("#compare-form").addEventListener("submit", async (e) => {
               <div class="source-top">
                 <a class="source-title" href="${escapeHtml(c.url)}" target="_blank" rel="noopener">#${idx + 1} ${escapeHtml(c.title)}</a>
                 <div class="source-badges">
-                  ${c.pre_rerank_rank ? `<span class="rank-shift">RRF #${c.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
+                  ${c.pre_rerank_rank && c.pre_rerank_rank !== idx + 1 ? `<span class="rank-shift">RRF #${c.pre_rerank_rank} &rarr; #${idx + 1}</span>` : ""}
                   <span class="source-score">${c.score.toFixed(3)}</span>
                 </div>
               </div>
               <div class="source-section">${escapeHtml(c.section)}</div>
-              <div class="source-id">${escapeHtml(c.chunk_id)}</div>
               <div class="source-preview">${escapeHtml(cleanSnippet(c.text, 145))}</div>
             </div>`
             )
