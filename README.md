@@ -22,11 +22,11 @@ flowchart LR
 
 ### Stack
 
-- **API & UI:** FastAPI serving a static HTML/CSS/JS frontend (`Ask Handbook`, `Compare Retrieval`, `Benchmarks`)
+- **ASGI Server & UI:** FastAPI + Uvicorn serving a static HTML/CSS/JS frontend (`Ask Handbook`, `Compare Retrieval`, `Benchmarks`)
 - **Vector Store:** Qdrant with named `dense` (`BAAI/bge-small-en-v1.5`) and `bm25` (`Qdrant/bm25` + IDF) vectors fused via Reciprocal Rank Fusion
 - **Reranker:** `Xenova/ms-marco-MiniLM-L-6-v2` via FastEmbed (ONNX)
-- **Generation:** Google Gemini (`gemini-3.1-flash-lite`), local Ollama, or any OpenAI-compatible gateway
-- **Evaluation:** Ragas (`0.4.x`) on a 50-question curated test set plus 10 out-of-scope refusal probes
+- **LLM Generation:** Google Gemini (`gemini-3.1-flash-lite`), local Ollama, or any OpenAI-compatible gateway
+- **Evaluation Harness:** Ragas (`0.4.x`) across a 50-question benchmark set and 10 out-of-scope refusal probes
 
 More details on system design and failure fixes are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ENGINEERING_NOTES.md`](docs/ENGINEERING_NOTES.md).
 
@@ -45,19 +45,19 @@ Out-of-scope refusal accuracy on the production pipeline: `100.0%` (`10/10` off-
 
 ## Setup Guide
 
-### 1. Docker Compose (Recommended)
+### 1. Containerized Deployment (Docker Compose)
 
 ```bash
 cp .env.example .env
-# Add your GEMINI_API_KEY in .env (or set LLM_PROVIDER=ollama)
+# Set GEMINI_API_KEY in .env (or set LLM_PROVIDER=ollama for local inference)
 
 docker compose up -d --build
 docker compose exec app rag-cli reindex --download
 ```
 
-Open `http://localhost:8080`.
+Access the application and OpenAPI docs at `http://localhost:8080`.
 
-### 2. Local Python (`uv`) + Qdrant
+### 2. Local Development Environment (`uv` + Qdrant)
 
 ```bash
 uv venv --python 3.12 .venv
@@ -68,21 +68,32 @@ docker compose up -d qdrant
 .venv/bin/rag-cli serve --port 8080
 ```
 
-### 3. Common Commands
+### 3. CLI Operations, Evaluation & Test Suite
 
 ```bash
+# Grounded Q&A with relevance gate and claim-level citation verification
 .venv/bin/rag-cli ask "What is PostHog's monthly User Limit in Brex?"
+
+# Retrieval inspection (modes: hybrid_rerank | hybrid_rrf | dense | bm25)
 .venv/bin/rag-cli search "SOC 2 MFA compliance" --mode hybrid_rerank
+
+# Incremental document ingestion (.md, .mdx, .html, .txt, .pdf)
 .venv/bin/rag-cli ingest ./notes.pdf
+
+# End-to-end retrieval + Ragas benchmark runner
 .venv/bin/python eval/run_eval.py
+
+# Unit and API integration test suite
 .venv/bin/pytest -v
 ```
 
-### 4. Cloud Deployment (Render + Vercel)
+### 4. Production Deployment (Render Blueprint + Vercel)
 
-- **Backend & Qdrant (`render.yaml`):** Deploy as a Render Blueprint (`rag-hybrid-qdrant` restores the pre-built 4,887-chunk snapshot automatically; set `GEMINI_API_KEY` and `QDRANT_URL` on `rag-hybrid-search`).
-- **Frontend (`vercel.json`):** Serves `src/rag_hybrid/static` and proxies `/api/*` to the Render backend URL.
+- **Backend & Vector Store (`render.yaml`):** Render Blueprint provisioning two Docker web services:
+  - `rag-hybrid-qdrant` ([`docker/qdrant/Dockerfile`](docker/qdrant/Dockerfile)): Bundles the pre-indexed 4,887-chunk Qdrant snapshot (`handbook_hybrid.snapshot.gz`, Release `v0.1.0-index`) and restores it on boot via `POST /collections/handbook_hybrid/snapshots/upload`, authenticated with `QDRANT__SERVICE__API_KEY`.
+  - `rag-hybrid-search` ([`Dockerfile`](Dockerfile)): Runs the FastAPI/Uvicorn ASGI server and FastEmbed ONNX inference (`EMBEDDER_THREADS=1`, `MALLOC_ARENA_MAX=2`), receiving `QDRANT_API_KEY` via Render `fromService` with `QDRANT_URL` and `GEMINI_API_KEY` configured in environment variables.
+- **Static Frontend & Reverse Proxy (`vercel.json`):** Serves static UI assets from `src/rag_hybrid/static` on Vercel and configures `/api/:path*` rewrites forwarding API requests to the Render backend origin.
 
 ---
 
-Thank you.
+**Thank you.**
