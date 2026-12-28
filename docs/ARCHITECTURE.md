@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    Docs["406 PostHog Handbook Docs (.md / .mdx)"] --> Cleaner["MDX Cleaner & Metadata Parser"]
+    Docs["406 PostHog Handbook Docs + Custom Uploads (.md/.mdx/.html/.pdf/.txt)"] --> Cleaner["Document Cleaner & Metadata Parser"]
     Cleaner --> Chunker["Heading-Aware Chunker (with 60w Overlap & Contextual Prefix)"]
     Chunker --> Dense["FastEmbed Dense (BAAI/bge-small-en-v1.5, 384d)"]
     Chunker --> Sparse["FastEmbed BM25 Sparse (Qdrant/bm25 + IDF)"]
@@ -18,7 +18,7 @@ flowchart LR
     RRF --> Rerank["Cross-Encoder Reranker (ms-marco-MiniLM-L-6-v2, top 6)"]
     Rerank --> Gate{"Relevance Threshold Gate"}
     Gate -- "Below Threshold" --> Refuse["Polite Refusal (Zero Hallucination)"]
-    Gate -- "Relevant" --> LLM["Grounded LLM Generator (Gemini 2.5 Flash / Ollama)"]
+    Gate -- "Relevant" --> LLM["Grounded LLM Generator (Gemini 3.1 Flash Lite / Ollama / Gateway)"]
     LLM --> Verifier["Post-Gen Citation Verifier (Numeric + Lexical + Semantic Check)"]
     Verifier -- "Verified / Filtered" --> Answer["Cited Answer + Clickable Handbook URLs"]
     Verifier -- "All Claims Unsupported" --> Refuse

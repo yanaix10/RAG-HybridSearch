@@ -1,14 +1,27 @@
+# Python & virtual environments
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
-.env
-data/raw/
-data/qdrant_local/
-eval/results/checkpoints/
-*.egg-info/
+.mypy_cache/
 dist/
 build/
+
+# Local secrets & deployment state
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Downloaded corpus, local vector stores & intermediate checkpoints
+data/*
+!data/.gitkeep
+eval/results/checkpoints/
+
+# OS & editor files
 .DS_Store
+Thumbs.db
