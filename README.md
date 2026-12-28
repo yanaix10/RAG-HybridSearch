@@ -1,26 +1,36 @@
 # Hybrid Search RAG
 
-A question-answering system over 406 PostHog Company Handbook pages (with support for uploading custom `.md`, `.html`, `.pdf`, and `.txt` documents). It pairs Qdrant hybrid retrieval (dense embeddings + BM25) with cross-encoder reranking, claim-level citation verification, and out-of-scope refusal.
+Grounded question-answering over 406 PostHog Company Handbook pages (with custom `.md`, `.mdx`, `.html`, `.pdf`, and `.txt` ingestion). Pairs Qdrant dual-vector hybrid retrieval (dense embeddings + BM25) with FastEmbed cross-encoder reranking, claim-level citation verification, and relevance-gated refusal.
+
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Stack](#stack)
+- [Evaluation](#evaluation)
+- [Setup Guide](#setup-guide)
+  - [1. Containerized Deployment (Docker Compose)](#1-containerized-deployment-docker-compose)
+  - [2. Local Development Environment (uv + Qdrant)](#2-local-development-environment-uv--qdrant)
+  - [3. CLI Operations, Evaluation and Test Suite](#3-cli-operations-evaluation-and-test-suite)
+  - [4. Production Deployment (Render Blueprint + Vercel)](#4-production-deployment-render-blueprint--vercel)
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Docs["Docs (.md / .mdx / .html / .pdf)"] --> Chunk["Heading-Aware Chunker + Context Prefix"]
-    Chunk --> Qdrant[("Qdrant (bge-small Dense + BM25 IDF)")]
-
-    Query["User Query"] --> Search["Hybrid Search (Prefetch + RRF)"]
-    Qdrant --> Search
-    Search --> Rerank["Cross-Encoder Reranker (ms-marco-MiniLM)"]
-    Rerank --> Gate{"Relevance Gate (>= 0.0)"}
-    Gate -- "Below threshold" --> Refuse["Refuse Answer"]
-    Gate -- "Relevant" --> LLM["Gemini / Ollama / Gateway LLM"]
-    LLM --> Verify["Claim & Citation Verifier"]
-    Verify -- "Grounded" --> Answer["Answer + Section Citations"]
-    Verify -- "Unverified" --> Refuse
+flowchart TD
+    A["Documents<br/>.md · .mdx · .html · .pdf · .txt"] --> B["Heading-Aware Chunker<br/>Markdown / HTML split + context prefix"]
+    B --> C["Qdrant Vector Store<br/>dense: bge-small · sparse: BM25 IDF"]
+    Q["User Query"] --> D["Hybrid Search<br/>Prefetch + Reciprocal Rank Fusion"]
+    C --> D
+    D --> E["Cross-Encoder Reranker<br/>ms-marco-MiniLM-L-6-v2"]
+    E --> F{"Relevance Gate<br/>score ≥ 0.0"}
+    F -->|below threshold| G["Refuse Answer<br/>Insufficient evidence"]
+    F -->|meets threshold| H["LLM Generation<br/>Gemini · Ollama · OpenAI-compatible"]
+    H --> V{"Claim & Citation Verifier<br/>Source lexical audit"}
+    V -->|grounded| I["Cited, grounded answer"]
+    V -->|no verified claims| G
 ```
 
-### Stack
+## Stack
 
 - **ASGI Server & UI:** FastAPI + Uvicorn serving a static HTML/CSS/JS frontend (`Ask Handbook`, `Compare Retrieval`, `Benchmarks`)
 - **Vector Store:** Qdrant with named `dense` (`BAAI/bge-small-en-v1.5`) and `bm25` (`Qdrant/bm25` + IDF) vectors fused via Reciprocal Rank Fusion
@@ -28,7 +38,7 @@ flowchart LR
 - **LLM Generation:** Google Gemini (`gemini-3.1-flash-lite`), local Ollama, or any OpenAI-compatible gateway
 - **Evaluation Harness:** Ragas (`0.4.x`) across a 50-question benchmark set and 10 out-of-scope refusal probes
 
-More details on system design and failure fixes are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ENGINEERING_NOTES.md`](docs/ENGINEERING_NOTES.md).
+> Architectural decisions and retrieval failure analyses are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ENGINEERING_NOTES.md`](docs/ENGINEERING_NOTES.md).
 
 ## Evaluation
 
@@ -41,7 +51,7 @@ Before-and-after results across [`eval/questions_50.json`](eval/questions_50.jso
 | Hybrid (Dense + BM25 RRF) | 96.0% | — | — | — |
 | Hybrid + RRF + Rerank | 98.0% | 96.0% | 0.954 | 0.838 |
 
-Out-of-scope refusal accuracy on the production pipeline: `100.0%` (`10/10` off-topic probes rejected). Raw outputs are saved in [`eval/results/latest_eval.json`](eval/results/latest_eval.json).
+Out-of-scope refusal accuracy on the production pipeline: **100.0%** (`10/10` off-topic probes rejected). Raw outputs are recorded in [`eval/results/latest_eval.json`](eval/results/latest_eval.json).
 
 ## Setup Guide
 
@@ -68,7 +78,7 @@ docker compose up -d qdrant
 .venv/bin/rag-cli serve --port 8080
 ```
 
-### 3. CLI Operations, Evaluation & Test Suite
+### 3. CLI Operations, Evaluation and Test Suite
 
 ```bash
 # Grounded Q&A with relevance gate and claim-level citation verification
@@ -89,10 +99,10 @@ docker compose up -d qdrant
 
 ### 4. Production Deployment (Render Blueprint + Vercel)
 
-- **Backend & Vector Store (`render.yaml`):** Render Blueprint provisioning two Docker web services:
-  - `rag-hybrid-qdrant` ([`docker/qdrant/Dockerfile`](docker/qdrant/Dockerfile)): Bundles the pre-indexed 4,887-chunk Qdrant snapshot (`handbook_hybrid.snapshot.gz`, Release `v0.1.0-index`) and restores it on boot via `POST /collections/handbook_hybrid/snapshots/upload`, authenticated with `QDRANT__SERVICE__API_KEY`.
+- **Backend & Vector Store** ([`render.yaml`](render.yaml)): Render Blueprint provisioning two containerized web services:
+  - `rag-hybrid-qdrant` ([`docker/qdrant/Dockerfile`](docker/qdrant/Dockerfile)): Bundles the pre-indexed, 4,887-chunk Qdrant snapshot (`handbook_hybrid.snapshot.gz`, Release `v0.1.0-index`) and restores it on boot via `POST /collections/handbook_hybrid/snapshots/upload`, authenticated with `QDRANT__SERVICE__API_KEY`.
   - `rag-hybrid-search` ([`Dockerfile`](Dockerfile)): Runs the FastAPI/Uvicorn ASGI server and FastEmbed ONNX inference (`EMBEDDER_THREADS=1`, `MALLOC_ARENA_MAX=2`), receiving `QDRANT_API_KEY` via Render `fromService` with `QDRANT_URL` and `GEMINI_API_KEY` configured in environment variables.
-- **Static Frontend & Reverse Proxy (`vercel.json`):** Serves static UI assets from `src/rag_hybrid/static` on Vercel and configures `/api/:path*` rewrites forwarding API requests to the Render backend origin.
+- **Static Frontend & Reverse Proxy** ([`vercel.json`](vercel.json)): Serves static UI assets from `src/rag_hybrid/static` on Vercel and configures `/api/:path*` rewrites forwarding API requests to the Render backend origin.
 
 ---
 
